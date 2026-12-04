@@ -33,6 +33,12 @@ workflow {
     if (params.clair3_model && params.variant_caller != 'clair3') {
         log.warn("--clair3_model was given but --variant_caller is '${params.variant_caller}'; it will be ignored.")
     }
+    // Stage 13 reads Clair3's FORMAT GT, DP and AF. medaka writes none of them and
+    // FreeBayes has no AF, so with another caller every marker came out wild type
+    // while the run still succeeded. Other callers are kept for VCF output only.
+    if (params.drug_resistance && params.variant_caller != 'clair3') {
+        error("--drug_resistance needs --variant_caller clair3 (stage 13 reads Clair3's FORMAT GT/DP/AF). For '${params.variant_caller}' VCFs only, add --drug_resistance false.")
+    }
 
     //
     // Preflight: fail fast, before any compute, with actionable messages.
