@@ -27,7 +27,6 @@ include { GENOTYPE_CALLS         } from '../../modules/local/13_genotype_calls'
 include { RESISTANCE_FREQUENCIES } from '../../modules/local/14_resistance_frequencies'
 include { SUMMARY_TABLES         } from '../../modules/local/15_summary_tables'
 include { COMPLEXITY_OF_INFECTION } from '../../modules/local/17_complexity_of_infection'
-include { PUBLICATION_PLOTS       } from '../../modules/local/18_publication_plots'
 
 workflow DRUG_RESISTANCE {
     take:
@@ -37,8 +36,6 @@ workflow DRUG_RESISTANCE {
     run_names     // val: list of run ids in the cohort
     resources     // path: assets/resources
     samplesheet   // path: sample metadata .xlsx
-    plot_metadata // path: cleaned ecological metadata .csv
-    geo_dir       // path: Ghana boundary GeoJSON directory
 
     main:
     AMPLICON_COVERAGE(bedgraphs, run_names, resources, samplesheet)
@@ -67,21 +64,10 @@ workflow DRUG_RESISTANCE {
     // polygenomic.
     COMPLEXITY_OF_INFECTION(per_calls, GENOTYPE_CALLS.out.block)
 
-    // Roadmap-driven figures integrate resistance, callability, complexity and
-    // cleaned ecological metadata, and run once per pooled cohort.
-    PUBLICATION_PLOTS(
-        SUMMARY_TABLES.out.block,
-        GENOTYPE_CALLS.out.block,
-        COMPLEXITY_OF_INFECTION.out.block,
-        plot_metadata,
-        geo_dir
-    )
-
     emit:
     coverage_qc    = AMPLICON_COVERAGE.out.block
     genotype_calls = GENOTYPE_CALLS.out.block
     frequencies    = RESISTANCE_FREQUENCIES.out.block
     summary        = SUMMARY_TABLES.out.block
     complexity     = COMPLEXITY_OF_INFECTION.out.block
-    plots          = PUBLICATION_PLOTS.out.plots
 }

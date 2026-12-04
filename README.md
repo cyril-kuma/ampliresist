@@ -45,7 +45,6 @@ Production runs require cohort-specific sequencing data and metadata:
 |---|---|---|
 | Sequencing runs | one ONT flowcell directory per run, containing `fastq_pass/` and a sequencing summary | generate `assets/runs.csv` with `bin/make_run_samplesheet.sh` |
 | `assets/samplesheet.xlsx` | one metadata row per `(ont_multiplex_group, ont_barcode)` | build from `assets/samplesheet.template.csv`; override with `--samplesheet` if needed |
-| `--plot_metadata` | cleaned specimen-level ecological metadata CSV | used exclusively by the roadmap-driven publication-figure module; defaults to `../03_metadata/samplesheet_clean_metadata.csv` |
 | Clair3 model | must match the basecaller chemistry | use the bundled R10.4.1 model or pass a compatible directory with `--clair3_model` |
 
 The reference amplicon FASTAs (`assets/references/`) and the marker resources
@@ -107,7 +106,7 @@ only (`--drug_resistance false`).
 | `--clair3_args` | `--no_phasing_for_fa --include_all_ctgs --haploid_precise` | The first two are **required**: Clair3's phasing/contig filters assume human chromosomes and emit no genotypes on small Pf amplicons. `--haploid_precise` because *P. falciparum* is haploid. |
 | `--min_cov` | `50` | Amplicon median coverage **and** per-SNP depth threshold. |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. |
-| `--drug_resistance` | `true` | Stages 12–15, 17, and the consolidated publication-plot stage 18. |
+| `--drug_resistance` | `true` | Stages 12–15 and 17. |
 
 Parameters are validated against `nextflow_schema.json` before any work starts.
 
@@ -121,17 +120,8 @@ Parameters are validated against `nextflow_schema.json` before any work starts.
   04_resistance/                     pooled cohort
     01_coverage_qc/  02_genotype_calls/  03_frequencies/  04_summary/
     05_complexity/
-  05_plots/                          publication SVG/PNG figures and source CSVs
   pipeline_info/                     timeline, report, trace, DAG, software_versions.yml
 ```
-
-`05_plots` includes assay-performance, marker-frequency, UpSet/alluvial
-haplotype, artefact-QC, geographic, mutation-landscape, PCoA, co-occurrence
-network/matrix, average-linkage clustered heatmap, correspondence-analysis,
-mosaic, vector–parasite bipartite, haplotype-network, and forest-interval panels.
-Analyses that the available data cannot
-support (for example volcano plots or host-vector bipartite networks) are not
-fabricated.
 
 ## Safeguards
 

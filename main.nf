@@ -98,9 +98,7 @@ workflow {
             CALL_VARIANTS.out.per_call.map { _run, tsv -> tsv }.collect(),
             ch_run_names,
             file(params.resources, checkIfExists: true),
-            file(params.samplesheet, checkIfExists: true),
-            file(params.plot_metadata, checkIfExists: true),
-            file(params.plot_geo_dir, checkIfExists: true)
+            file(params.samplesheet, checkIfExists: true)
         )
     }
 
