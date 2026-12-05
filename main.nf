@@ -30,6 +30,12 @@ workflow {
     if (params.variant_caller == 'clair3' && !params.clair3_model) {
         error("--clair3_model is required when --variant_caller is 'clair3'. It must match the basecaller chemistry (this data is R10.4.1, dna_r10.4.1_e8.2_400bps_sup@v4.3.0); the Clair3 image only ships R9.4.1 models.")
     }
+    if (params.variant_caller == 'medaka_haploid' && !params.medaka_model) {
+        error("--medaka_model is required when --variant_caller is 'medaka_haploid'. It must match the basecaller, e.g. r1041_e82_400bps_sup_variant_v4.3.0 (Dorado v4.3.0 SUP) or r1041_e82_400bps_sup_variant_g615 (Guppy 6.x SUP); a path to a model file keeps the run offline.")
+    }
+    if (params.medaka_model && params.variant_caller != 'medaka_haploid') {
+        log.warn("--medaka_model was given but --variant_caller is '${params.variant_caller}'; it will be ignored.")
+    }
     if (params.clair3_model && params.variant_caller != 'clair3') {
         log.warn("--clair3_model was given but --variant_caller is '${params.variant_caller}'; it will be ignored.")
     }
@@ -152,10 +158,18 @@ workflow {
         ? Channel.value(file(params.clair3_model, checkIfExists: true))
         : Channel.value([])
 
+    // --medaka_model is a model name (resolved by medaka) or a model file; a file
+    // is passed as a staged input so the container can see it.
+    def medakaFile = params.medaka_model ? file(params.medaka_model) : null
+    ch_medaka_model = (medakaFile && medakaFile.exists())
+        ? Channel.value([ '', medakaFile ])
+        : Channel.value([ params.medaka_model ?: '', [] ])
+
     CALL_VARIANTS(
         ALIGN_AND_COVERAGE.out.bam,
         ALIGN_AND_COVERAGE.out.reads_with_ref,
-        ch_clair3_model
+        ch_clair3_model,
+        ch_medaka_model
     )
     ch_versions = ch_versions.mix(CALL_VARIANTS.out.versions)
 

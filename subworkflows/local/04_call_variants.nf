@@ -3,12 +3,14 @@
 // same [ meta, vcf ] shape, so everything downstream is caller-agnostic.
 //
 // Clair3 is the validated path for this assay (P. falciparum is haploid, and the
-// R10.4.1 model is supplied via --clair3_model). medaka / medaka_haploid /
-// freebayes are carried over from upstream nano-rave and are NOT validated here.
+// R10.4.1 model is supplied via --clair3_model). medaka_haploid (the caller used
+// in Girgis et al. 2023) and freebayes are carried over from upstream nano-rave
+// for VCF output only. nano-rave's diploid 'medaka' caller was dropped: its
+// medaka_variant command is absent from medaka 1.5-1.11, and medaka 2.x, which
+// brought it back, removed medaka_haploid_variant.
 //
 
 include { CLAIR3         } from '../../modules/local/09a_clair3'
-include { MEDAKA         } from '../../modules/local/09b_medaka'
 include { MEDAKA_HAPLOID } from '../../modules/local/09c_medaka_haploid'
 include { FREEBAYES      } from '../../modules/local/09d_freebayes'
 include { BGZIP_TABIX    } from '../../modules/local/10_bgzip_tabix'
@@ -20,6 +22,7 @@ workflow CALL_VARIANTS {
     bam            // [ meta, bam, bai, fasta, fai ]
     reads_with_ref // [ meta, fastq, fasta, fai, mmi ] - medaka_haploid calls from reads
     clair3_model   // value channel: path to the Clair3 model dir
+    medaka_model   // value channel: [ name or '', file or [] ]
 
     main:
     ch_raw_vcf  = Channel.empty()
@@ -30,13 +33,10 @@ workflow CALL_VARIANTS {
         ch_raw_vcf  = CLAIR3.out.vcf
         ch_versions = ch_versions.mix(CLAIR3.out.versions.first())
     }
-    else if (params.variant_caller == 'medaka') {
-        MEDAKA(bam)
-        ch_raw_vcf  = MEDAKA.out.vcf
-        ch_versions = ch_versions.mix(MEDAKA.out.versions.first())
-    }
     else if (params.variant_caller == 'medaka_haploid') {
-        MEDAKA_HAPLOID(reads_with_ref)
+        MEDAKA_HAPLOID(reads_with_ref,
+                       medaka_model.map { name, f -> name },
+                       medaka_model.map { name, f -> f })
         ch_raw_vcf  = MEDAKA_HAPLOID.out.vcf
         ch_versions = ch_versions.mix(MEDAKA_HAPLOID.out.versions.first())
     }

@@ -60,7 +60,6 @@
                     "default": "clair3",
                     "enum": [
                         "clair3",
-                        "medaka",
                         "medaka_haploid",
                         "freebayes"
                     ],
@@ -78,6 +77,11 @@
                     "default": "--no_phasing_for_fa --include_all_ctgs --haploid_precise",
                     "description": "Extra Clair3 arguments.",
                     "help_text": "--no_phasing_for_fa and --include_all_ctgs are required or Clair3 emits no genotypes on small Pf amplicons (its phasing/contig filters assume human chromosomes). --haploid_precise because P. falciparum is haploid."
+                },
+                "medaka_model": {
+                    "type": "string",
+                    "description": "medaka variant model (a model name, or a path to a model file). Required for --variant_caller medaka_haploid; must match the basecaller chemistry.",
+                    "help_text": "Passed to medaka_haploid_variant as -m. There is no default on purpose: medaka's built-in default is one specific chemistry (in 1.11.3, r1041_e82_400bps_sup_variant_v4.3.0) and silently miscalls other data. Use the *_variant_* model for your basecaller, e.g. r1041_e82_400bps_sup_variant_v4.3.0 for Dorado v4.3.0 SUP or r1041_e82_400bps_sup_variant_g615 for Guppy 6.x SUP. A path keeps the run offline; a name not bundled with medaka is downloaded at run time."
                 }
             }
         },

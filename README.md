@@ -106,7 +106,8 @@ only (`--drug_resistance false`).
 |---|---|---|
 | `--input` | *(required)* | Run samplesheet |
 | `--cohort_name` | `DRAG1_cohort` | Names the pooled sample set in the analysis outputs |
-| `--variant_caller` | `clair3` | The validated path. `medaka`, `medaka_haploid`, `freebayes` are inherited from upstream and **not validated for this assay**. |
+| `--variant_caller` | `clair3` | The validated path. `medaka_haploid` (the caller used in Girgis et al. 2023) and `freebayes` are inherited from upstream for VCF output only and **not validated for this assay**; the drug-resistance analysis needs Clair3. nano-rave's diploid `medaka` caller was dropped (no medaka release has both its command and `medaka_haploid_variant`). |
+| `--medaka_model` | none | Required for `medaka_haploid`. A medaka `*_variant_*` model name or file matching the basecaller, e.g. `r1041_e82_400bps_sup_variant_v4.3.0` (Dorado v4.3.0 SUP) or `r1041_e82_400bps_sup_variant_g615` (Guppy 6.x SUP). |
 | `--clair3_model` | bundled R10.4.1 model | Must match the basecaller chemistry — the Clair3 image ships only R9.4.1 models. |
 | `--clair3_args` | `--no_phasing_for_fa --include_all_ctgs --haploid_precise` | The first two are **required**: Clair3's phasing/contig filters assume human chromosomes and emit no genotypes on small Pf amplicons. `--haploid_precise` because *P. falciparum* is haploid. |
 | `--min_cov` | `50` | Amplicon median coverage **and** per-SNP depth threshold. |
@@ -173,7 +174,7 @@ nextflow_schema.json     parameter validation (nf-schema)
 conf/                    base (resources) · modules (publishDir, ext.args) · test
 modules/local/           one process per file, numbered by execution order
   01_sort_fastqs … 08_bedtools_genomecov
-  09a_clair3 / 09b_medaka / 09c_medaka_haploid / 09d_freebayes   (alternatives)
+  09a_clair3 / 09c_medaka_haploid / 09d_freebayes   (alternatives)
   10_bgzip_tabix · 11_gunzip_vcf · 11b_per_call_table
   12_amplicon_coverage … 15_summary_tables      (drug resistance)
   16_dump_versions · 17_complexity_of_infection
