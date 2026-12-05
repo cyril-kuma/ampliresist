@@ -11,10 +11,10 @@ include { PYCOQC      } from '../../modules/local/03_pycoqc'
 
 workflow PREPARE_READS {
     take:
-    runs   // [ run_name, sequencing_dir, sequencing_summary ]
+    runs   // [ run_name, sequencing_dir, sequencing_summary or null ]
 
     main:
-    SORT_FASTQS(runs)
+    SORT_FASTQS(runs.map { run_name, seq_dir, summary -> [ run_name, seq_dir ] })
 
     ch_reads = SORT_FASTQS.out.fastqs
         .transpose()
@@ -24,7 +24,10 @@ workflow PREPARE_READS {
         }
 
     NANOPLOT(ch_reads)
-    PYCOQC(runs.map { run_name, seq_dir, summary -> [ [ run_name: run_name ], summary ] })
+    // Only runs that came with a sequencing summary get pycoQC.
+    PYCOQC(runs
+        .filter { run_name, seq_dir, summary -> summary }
+        .map { run_name, seq_dir, summary -> [ [ run_name: run_name ], summary ] })
 
     ch_versions = Channel.empty()
         .mix(SORT_FASTQS.out.versions.first())

@@ -83,6 +83,11 @@ run_name,sequencing_dir,sequencing_summary
 LUC_DRAG1_IMPAVESRUN23_20250920,/…/20250920_1723_X1_FAZ03468_…,/…/sequencing_summary_….txt
 ```
 
+`sequencing_summary` only feeds run-level QC (pycoQC). Leave it empty when a run
+has none, for example reads downloaded from ENA laid out as
+`fastq_pass/barcodeNN/`: pycoQC is then skipped for that run and everything else
+runs as normal.
+
 > `run_name` **must** match `ont_multiplex_group` in `assets/samplesheet.xlsx`.
 > Any run missing from the workbook aborts the analysis rather than being silently
 > dropped.

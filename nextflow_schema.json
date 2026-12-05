@@ -20,8 +20,8 @@
                     "exists": true,
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Run samplesheet CSV with columns: run_name,sequencing_dir,sequencing_summary",
-                    "help_text": "One row per ONT sequencing run; any number of runs may be given. 'sequencing_dir' is the flowcell output directory containing fastq_pass/. Generate with bin/make_run_samplesheet.sh. 'run_name' must match ont_multiplex_group in the sample-sheet workbook."
+                    "description": "Run samplesheet CSV with columns: run_name,sequencing_dir,sequencing_summary (the summary may be left empty)",
+                    "help_text": "One row per ONT sequencing run; any number of runs may be given. 'sequencing_dir' is the flowcell output directory containing fastq_pass/barcode*/. 'sequencing_summary' is used only for run-level QC (pycoQC); leave it empty when there is none (e.g. reads downloaded from ENA), and pycoQC is skipped for that run. Generate with bin/make_run_samplesheet.sh. 'run_name' must match ont_multiplex_group in the sample-sheet workbook."
                 },
                 "reference_manifest": {
                     "type": "string",

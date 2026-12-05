@@ -95,21 +95,30 @@ workflow {
     ch_runs = Channel.fromPath(params.input, checkIfExists: true)
         .splitCsv(header: true, sep: ',', strip: true)
         .map { row ->
-            if (!row.run_name || !row.sequencing_dir || !row.sequencing_summary) {
-                error("--input needs columns 'run_name,sequencing_dir,sequencing_summary'; got: ${row}")
+            if (!row.run_name || !row.sequencing_dir) {
+                error("--input needs columns 'run_name,sequencing_dir[,sequencing_summary]'; got: ${row}")
             }
             // Relative paths resolve against the pipeline directory, so the
             // bundled test samplesheet works from any launch directory.
             def dir = row.sequencing_dir.startsWith('/')
                 ? row.sequencing_dir
                 : "${projectDir}/${row.sequencing_dir}"
-            def summ = row.sequencing_summary.startsWith('/')
-                ? row.sequencing_summary
-                : "${projectDir}/${row.sequencing_summary}"
+            // The sequencing summary only feeds run-level QC (pycoQC). It is
+            // optional: archived reads (e.g. from ENA) and some demultiplexers
+            // have none, and every other stage works from the FASTQs alone.
+            def summ = null
+            if (row.sequencing_summary) {
+                summ = row.sequencing_summary.startsWith('/')
+                    ? row.sequencing_summary
+                    : "${projectDir}/${row.sequencing_summary}"
+                summ = file(summ, checkIfExists: true)
+            } else {
+                log.warn("Run '${row.run_name}' has no sequencing_summary: run-level QC (pycoQC) is skipped for it.")
+            }
 
             [ row.run_name,
               file(dir, checkIfExists: true),
-              file(summ, checkIfExists: true) ]
+              summ ]
         }
 
     ch_versions = Channel.empty()

@@ -9,7 +9,7 @@ process SORT_FASTQS {
     label 'process_low'
 
     input:
-    tuple val(run_name), path(sequencing_dir, stageAs: 'seqdir'), path(sequencing_summary)
+    tuple val(run_name), path(sequencing_dir, stageAs: 'seqdir')
 
     output:
     tuple val(run_name), path("*.fastq.gz"), emit: fastqs
