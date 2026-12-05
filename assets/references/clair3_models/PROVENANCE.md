@@ -53,8 +53,39 @@ e9b7b0b79976e52970406484b4e88cb21114a57a7dd14ea08309b5eb051d3d32  full_alignment
 
 Verify with `cd r1041_e82_400bps_sup_v430 && sha256sum -c ../PROVENANCE.sha256`
 (or check each hash manually). To use your own model directory (e.g. a different
-chemistry), pass `--clair3_model <dir>`; preflight checks the four files exist.
+chemistry), pass `--clair3_model <dir>`; preflight checks that each network's
+`.index` and all of its `.data-*-of-N` shards exist (shard counts differ between models).
 
 **Redistribution:** the model binaries are git-ignored and not shipped with the
 repository; only this provenance file and the checksums are tracked. A model
 downloaded from the ONT CDN on 2026-12-04 matched all four checksums above.
+
+## Second model: `r1041_e82_400bps_sup_g615` (Guppy-era R10.4.1 data)
+
+For reads basecalled with Guppy 6.x SUP on R10.4.1/E8.2/400 bps (no Dorado
+v4.x model): for example the published DRAG1 dried-blood-spot data (Girgis et al.
+2023, ENA PRJEB60231), basecalled with Guppy 6.3.9 SUP. Use it with
+`--clair3_model assets/references/clair3_models/r1041_e82_400bps_sup_g615`.
+Its TensorFlow weights come in **two** shards per network.
+
+```bash
+curl -fLO https://cdn.oxfordnanoportal.com/software/analysis/models/clair3/r1041_e82_400bps_sup_g615.tar.gz
+# archive SHA-256 (downloaded 2026-12-05): a3a7d35008dfb18343f96d13b87179385c424873626a73c93d2ee4cf4f2e7d31
+tar -xzf r1041_e82_400bps_sup_g615.tar.gz -C assets/references/clair3_models/
+```
+
+```
+1a6f258041975b7272b9e7144fd91d64615400bcbf264fe4971cfb56797fea2c  full_alignment.data-00000-of-00002
+922eac034b2a89d600f1b413c81c380fa93a83b7283880bbbca8079e8a86ce5d  full_alignment.data-00001-of-00002
+695f760ce4adac844166793aec7e09b0a7861c2717e0729a38de8b7e28c0d15f  full_alignment.index
+be72bf2a2c2ab026c35bda0af7885e1a8a41dd2ffc0398e3a15f856c3e4b54d4  pileup.data-00000-of-00002
+26304a3f30e0b9babe52390ae48f0743e91eb499cb0d473b082f3236157c5b2f  pileup.data-00001-of-00002
+3f8757e6742c160cf6d3ed502c69d69dfd28d6152acb7bccf875a2ee47fd6a6e  pileup.index
+```
+
+PyTorch conversion for Clair3 2.x (HKU, `https://www.bio8.cs.hku.hk/clair3/clair3_models_rerio_pytorch/r1041_e82_400bps_sup_g615/`, downloaded 2026-12-05):
+
+```
+e250f4ffddac532db0e351c2a1687c323955fd1eabc36ec52bb7536f22900188  full_alignment.pt
+295d1306d568066559d1d0642359fd8e693d4b3e268eb2c215f83dca4f9800f9  pileup.pt
+```

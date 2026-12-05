@@ -57,12 +57,24 @@ workflow {
         if (!rf.exists()) preflight << "reference FASTA missing for '${cols[0]}': ${rf}"
     }
 
-    // Clair3 model: all four TensorFlow files must be present.
+    // Clair3 model (TensorFlow): each network needs its .index and every data
+    // shard. Shard counts differ between models (v430 has 1, g615 has 2), so
+    // the expected set is read from the shard names, not hard-coded.
     if (params.variant_caller == 'clair3' && params.clair3_model) {
-        ['pileup.index', 'pileup.data-00000-of-00001',
-         'full_alignment.index', 'full_alignment.data-00000-of-00001'].each { f ->
-            if (!file("${params.clair3_model}/${f}").exists())
-                preflight << "Clair3 model file missing: ${params.clair3_model}/${f} (see assets/references/clair3_models/PROVENANCE.md)"
+        ['pileup', 'full_alignment'].each { net ->
+            if (!file("${params.clair3_model}/${net}.index").exists())
+                preflight << "Clair3 model file missing: ${params.clair3_model}/${net}.index (see assets/references/clair3_models/PROVENANCE.md)"
+            def shards = file("${params.clair3_model}/${net}.data-*")
+            if (!shards)
+                preflight << "Clair3 model file missing: ${params.clair3_model}/${net}.data-*-of-* (see assets/references/clair3_models/PROVENANCE.md)"
+            else {
+                def total = (shards[0].name =~ /-of-(\d+)$/)[0][1] as int
+                (0..<total).each { i ->
+                    def s = String.format('%s.data-%05d-of-%05d', net, i, total)
+                    if (!file("${params.clair3_model}/${s}").exists())
+                        preflight << "Clair3 model shard missing: ${params.clair3_model}/${s}"
+                }
+            }
         }
     }
 
