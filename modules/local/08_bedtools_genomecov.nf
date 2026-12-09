@@ -3,7 +3,7 @@
 process BEDTOOLS_GENOMECOV {
     tag "${meta.id}"
     label 'process_low'
-    container "quay.io/biocontainers/bedtools:2.29.2--hc088bd4_0"
+    container "${params.container_registry}/ampliresist-bedtools:2.31.1"
     conda "${moduleDir}/../../envs/bedtools.yml"
 
     input:

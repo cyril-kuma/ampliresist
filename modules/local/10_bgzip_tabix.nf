@@ -3,7 +3,7 @@
 process BGZIP_TABIX {
     tag "${meta.id}"
     label 'process_single'
-    container "quay.io/biocontainers/tabix:1.11--hdfd78af_0"
+    container "${params.container_registry}/ampliresist-htslib:1.25"
     conda "${moduleDir}/../../envs/htslib.yml"
 
     input:

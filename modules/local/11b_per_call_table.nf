@@ -13,7 +13,7 @@
 process PER_CALL_TABLE {
     tag "${run_name}"
     label 'process_low'
-    container "quay.io/biocontainers/python:3.10"
+    container "${params.container_registry}/ampliresist-python:3.14.10"
     conda "${moduleDir}/../../envs/python.yml"
 
     input:

@@ -69,8 +69,8 @@
                     "type": "string",
                     "format": "directory-path",
                     "exists": true,
-                    "description": "Clair3 model directory. Required for --variant_caller clair3; must match the basecaller chemistry.",
-                    "help_text": "The pinned Clair3 image only ships R9.4.1 models. This data is R10.4.1, so the bundled r1041_e82_400bps_sup_v430 model is used by default."
+                    "description": "Clair3 model directory. Required for --variant_caller clair3; must match the basecaller chemistry and hold the PyTorch files pileup.pt and full_alignment.pt (Clair3 2.x).",
+                    "help_text": "The default is r1041_e82_400bps_sup_v430 (R10.4.1, Dorado v4.3.0 SUP). For Guppy 6.x SUP R10.4.1 data use r1041_e82_400bps_sup_g615. See assets/references/clair3_models/PROVENANCE.md for sources and checksums."
                 },
                 "clair3_args": {
                     "type": "string",
@@ -154,6 +154,12 @@
                     "default": true,
                     "hidden": true,
                     "description": "Validate parameters against the schema at runtime"
+                },
+                "container_registry": {
+                    "type": "string",
+                    "default": "ghcr.io/cyril-kuma",
+                    "description": "Registry holding the per-tool images (<registry>/ampliresist-<tool>:<version>).",
+                    "help_text": "Change it to use a mirror or a local registry, e.g. on an HPC without internet access. The images are built from envs/*.yml by containers/build_images.sh."
                 }
             }
         }

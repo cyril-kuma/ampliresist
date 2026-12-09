@@ -69,24 +69,13 @@ workflow {
         if (!rf.exists()) preflight << "reference FASTA missing for '${cols[0]}': ${rf}"
     }
 
-    // Clair3 model (TensorFlow): each network needs its .index and every data
-    // shard. Shard counts differ between models (v430 has 1, g615 has 2), so
-    // the expected set is read from the shard names, not hard-coded.
+    // Clair3 model: Clair3 2.x loads PyTorch weights (pileup.pt, full_alignment.pt).
+    // A TensorFlow-only model directory (Clair3 1.x, ONT Rerio) fails inside the
+    // task with an unclear error, so check here.
     if (params.variant_caller == 'clair3' && params.clair3_model) {
-        ['pileup', 'full_alignment'].each { net ->
-            if (!file("${params.clair3_model}/${net}.index").exists())
-                preflight << "Clair3 model file missing: ${params.clair3_model}/${net}.index (see assets/references/clair3_models/PROVENANCE.md)"
-            def shards = file("${params.clair3_model}/${net}.data-*")
-            if (!shards)
-                preflight << "Clair3 model file missing: ${params.clair3_model}/${net}.data-*-of-* (see assets/references/clair3_models/PROVENANCE.md)"
-            else {
-                def total = (shards[0].name =~ /-of-(\d+)$/)[0][1] as int
-                (0..<total).each { i ->
-                    def s = String.format('%s.data-%05d-of-%05d', net, i, total)
-                    if (!file("${params.clair3_model}/${s}").exists())
-                        preflight << "Clair3 model shard missing: ${params.clair3_model}/${s}"
-                }
-            }
+        ['pileup.pt', 'full_alignment.pt'].each { f ->
+            if (!file("${params.clair3_model}/${f}").exists())
+                preflight << "Clair3 model file missing: ${params.clair3_model}/${f}. Clair3 2.x needs the PyTorch model files; see assets/references/clair3_models/PROVENANCE.md for where to get them."
         }
     }
 

@@ -7,6 +7,7 @@
 process SORT_FASTQS {
     tag "${run_name}"
     label 'process_low'
+    container "${params.container_registry}/ampliresist-python:3.14.10"
     conda "${moduleDir}/../../envs/python.yml"
 
     input:

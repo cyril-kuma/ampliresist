@@ -3,7 +3,7 @@
 process SAMTOOLS_FAIDX {
     tag "${meta.id}"
     label 'process_single'
-    container "quay.io/biocontainers/samtools:1.15.1--h1170115_0"
+    container "${params.container_registry}/ampliresist-minimap2-samtools:2.31-1.25"
     conda "${moduleDir}/../../envs/minimap2_samtools.yml"
 
     input:

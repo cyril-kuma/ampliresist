@@ -57,8 +57,8 @@ The reference amplicon FASTAs (`assets/references/`) and the marker resources
 ```bash
 cd 04_workflow
 
-# 0. one-off: build the analysis container
-docker build -t drag1-downstream:1.0 -f containers/Dockerfile        containers/
+# 0. one-off, until the images are published: build the per-tool images locally
+containers/build_images.sh
 
 # 1. smoke test — self-contained, uses the bundled dataset in assets/test_data/
 nextflow run . -profile test,docker

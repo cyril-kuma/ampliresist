@@ -7,7 +7,7 @@
 process GENOTYPE_CALLS {
     tag "${params.cohort_name}"
     label 'process_medium'
-    container "drag1-downstream:1.0"
+    container "${params.container_registry}/ampliresist-r-analysis:4.5.3"
     conda "${moduleDir}/../../envs/r_analysis.yml"
 
     input:

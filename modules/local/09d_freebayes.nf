@@ -3,7 +3,7 @@
 process FREEBAYES {
     tag "${meta.id}"
     label 'process_medium'
-    container "docker.io/gfanz/freebayes@sha256:d32bbce0216754bfc7e01ad6af18e74df3950fb900de69253107dc7bcf4e1351"
+    container "${params.container_registry}/ampliresist-freebayes:1.3.10"
     conda "${moduleDir}/../../envs/freebayes.yml"
 
     input:
