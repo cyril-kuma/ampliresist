@@ -7,6 +7,7 @@
 process SORT_FASTQS {
     tag "${run_name}"
     label 'process_low'
+    conda "${moduleDir}/../../envs/python.yml"
 
     input:
     tuple val(run_name), path(sequencing_dir, stageAs: 'seqdir')

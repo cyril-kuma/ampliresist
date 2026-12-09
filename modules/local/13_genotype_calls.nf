@@ -8,6 +8,7 @@ process GENOTYPE_CALLS {
     tag "${params.cohort_name}"
     label 'process_medium'
     container "drag1-downstream:1.0"
+    conda "${moduleDir}/../../envs/r_analysis.yml"
 
     input:
     path coverage_qc     // 01_coverage_qc/ - per-specimen, per-gene callability

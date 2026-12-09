@@ -1,0 +1,7 @@
+# bedtools genomecov (module 08_bedtools_genomecov).
+name: bedtools
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::bedtools=2.31.1

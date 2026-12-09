@@ -51,6 +51,15 @@ e9b7b0b79976e52970406484b4e88cb21114a57a7dd14ea08309b5eb051d3d32  full_alignment
 6d2a0f114a4a4018c25031d190def1d7a5f0371b2d42f349b36ea3ecd526b647  pileup.index
 ```
 
+PyTorch conversion for Clair3 2.x (HKU, `https://www.bio8.cs.hku.hk/clair3/clair3_models_rerio_pytorch/r1041_e82_400bps_sup_v430/`,
+downloaded 2026-12-04 and again 2026-12-09, same sums). On the PC's k13 reads, Clair3 2.0.6 with
+these gave calls identical to Clair3 1.0.10 with the TensorFlow files (6/6 records, same QUAL and GT):
+
+```
+235bbde32c675bf09032a2bd410f63e521ee36e0a2ab70b9bdc1988dfe768f87  full_alignment.pt
+806d7439555c157f3b75f2d7fb317c15985a2be6562184bb734c72aaf68d0287  pileup.pt
+```
+
 Verify with `cd r1041_e82_400bps_sup_v430 && sha256sum -c ../PROVENANCE.sha256`
 (or check each hash manually). To use your own model directory (e.g. a different
 chemistry), pass `--clair3_model <dir>`; preflight checks that each network's

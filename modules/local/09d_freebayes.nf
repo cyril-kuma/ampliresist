@@ -4,6 +4,7 @@ process FREEBAYES {
     tag "${meta.id}"
     label 'process_medium'
     container "docker.io/gfanz/freebayes@sha256:d32bbce0216754bfc7e01ad6af18e74df3950fb900de69253107dc7bcf4e1351"
+    conda "${moduleDir}/../../envs/freebayes.yml"
 
     input:
     tuple val(meta), path(bam), path(bai), path(fasta), path(fai)

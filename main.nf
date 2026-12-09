@@ -26,6 +26,12 @@ workflow {
     }
     log.info(paramsSummaryLog(workflow))
 
+    // The conda envs are Linux-only for clair3, medaka and pycoQC (no macOS builds),
+    // so on a Mac the run would fail at the first of those tasks. Stop before any work.
+    if (workflow.profile.tokenize(',').contains('conda') && System.getProperty('os.name').toLowerCase().contains('mac')) {
+        error("-profile conda needs Linux: clair3, medaka and pycoQC have no macOS conda builds. On a Mac use -profile docker.")
+    }
+
     // Cross-parameter checks the JSON schema cannot express on its own.
     if (params.variant_caller == 'clair3' && !params.clair3_model) {
         error("--clair3_model is required when --variant_caller is 'clair3'. It must match the basecaller chemistry (this data is R10.4.1, dna_r10.4.1_e8.2_400bps_sup@v4.3.0); the Clair3 image only ships R9.4.1 models.")

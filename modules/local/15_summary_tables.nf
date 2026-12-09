@@ -8,6 +8,7 @@ process SUMMARY_TABLES {
     tag "${params.cohort_name}"
     label 'process_low'
     container "drag1-downstream:1.0"
+    conda "${moduleDir}/../../envs/r_analysis.yml"
 
     input:
     path coverage_qc

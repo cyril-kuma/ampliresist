@@ -4,6 +4,7 @@ process BEDTOOLS_GENOMECOV {
     tag "${meta.id}"
     label 'process_low'
     container "quay.io/biocontainers/bedtools:2.29.2--hc088bd4_0"
+    conda "${moduleDir}/../../envs/bedtools.yml"
 
     input:
     tuple val(meta), path(bam), path(bai)

@@ -4,6 +4,7 @@ process PYCOQC {
     tag "${meta.run_name}"
     label 'process_medium'
     container "quay.io/biocontainers/pycoqc:2.5.2--py_0"
+    conda "${moduleDir}/../../envs/pycoqc.yml"
 
     input:
     tuple val(meta), path(sequencing_summary)

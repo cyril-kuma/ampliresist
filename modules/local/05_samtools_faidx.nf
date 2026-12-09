@@ -4,6 +4,7 @@ process SAMTOOLS_FAIDX {
     tag "${meta.id}"
     label 'process_single'
     container "quay.io/biocontainers/samtools:1.15.1--h1170115_0"
+    conda "${moduleDir}/../../envs/minimap2_samtools.yml"
 
     input:
     tuple val(meta), path(fasta)

@@ -14,6 +14,7 @@ process PER_CALL_TABLE {
     tag "${run_name}"
     label 'process_low'
     container "quay.io/biocontainers/python:3.10"
+    conda "${moduleDir}/../../envs/python.yml"
 
     input:
     tuple val(run_name), path(vcfs)

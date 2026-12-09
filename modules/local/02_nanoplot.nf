@@ -4,6 +4,7 @@ process NANOPLOT {
     tag "${meta.id}"
     label 'process_low'
     container "quay.io/biocontainers/nanoplot:1.38.0--pyhdfd78af_0"
+    conda "${moduleDir}/../../envs/nanoplot.yml"
 
     input:
     tuple val(meta), path(fastq)

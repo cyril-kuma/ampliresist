@@ -5,6 +5,7 @@ process MEDAKA_HAPLOID {
     label 'process_medium'
     // 1.11.3: the last release with medaka_haploid_variant (removed in 2.x).
     container "quay.io/biocontainers/medaka:1.11.3--py310h87e71ce_0"
+    conda "${moduleDir}/../../envs/medaka.yml"
 
     input:
     tuple val(meta), path(fastq), path(fasta), path(fai), path(mmi)

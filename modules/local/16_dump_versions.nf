@@ -3,6 +3,7 @@
 process DUMP_VERSIONS {
     label 'process_single'
     container "quay.io/biocontainers/python:3.10"
+    conda "${moduleDir}/../../envs/python.yml"
 
     input:
     path versions

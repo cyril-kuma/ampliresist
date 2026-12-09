@@ -11,6 +11,7 @@ process CLAIR3 {
     tag "${meta.id}"
     label 'process_medium'
     container "docker.io/hkubal/clair3@sha256:57cf5d20f2ee39c1b91493ad1fb5c1b9fa838691efce818c3139caa5e6c6b974"
+    conda "${moduleDir}/../../envs/clair3.yml"
 
     input:
     tuple val(meta), path(bam), path(bai), path(fasta), path(fai)

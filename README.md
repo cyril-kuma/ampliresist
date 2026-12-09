@@ -73,6 +73,18 @@ nextflow run . -profile docker --input assets/runs.csv --outdir ../05_results -r
 Only `--input` is required; references, Clair3 model, sample sheet and resources
 all default under `assets/`.
 
+## Software profiles
+
+| Profile | Where | Notes |
+|---|---|---|
+| `docker` | any OS with Docker | recommended on a Mac |
+| `singularity` | HPC | same images as `docker` |
+| `conda` | Linux only | one env per tool from `envs/*.yml` (exact pins); stops early on macOS, because clair3, medaka and pycoQC have no macOS builds |
+
+Clair3 2.x (the `conda` env) needs the PyTorch model files (`pileup.pt`,
+`full_alignment.pt`) in the `--clair3_model` directory; see
+`assets/references/clair3_models/PROVENANCE.md`.
+
 ## Inputs
 
 **`--input`** — one row per flowcell. Any number of runs; they are pooled into one
