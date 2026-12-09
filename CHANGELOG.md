@@ -1,5 +1,82 @@
 # Changelog
 
+## Unreleased: refactor/drag1-assay (2026-12)
+
+The pipeline is now framed as a tool for **DRAG1 assay data from any Pf-positive
+sample**, not one study. It was tested on published DRAG1 data
+(Girgis et al. 2023, ENA PRJEB60231, 22 dried blood spots); see the reanalysis
+reports for the numbers.
+
+### Removed
+
+- **Stage 18 (publication figures)** and its parameters (`--plot_metadata`,
+  `--plot_geo_dir`), `bin/07_build_*` and the module. They were specific to one
+  study's metadata. This supersedes the "Roadmap-driven publication figures"
+  section below.
+- **The diploid `medaka` caller (`--variant_caller medaka`, module 09b).**
+  `medaka_variant` is absent from medaka 1.5–1.11, and medaka 2.x, which brought
+  it back with different outputs, removed `medaka_haploid_variant`.
+- **The mixed container pins** (biocontainers, hkubal, gfanz) and the local
+  `drag1-downstream` R image; `assets/runs.metadata_20260715.csv` (absolute
+  local paths).
+
+### Added
+
+- **One conda env per tool (`envs/*.yml`, exact pins) and one image per tool**
+  built from it (`containers/Dockerfile.tool`, `containers/build_images.sh`;
+  linux/arm64 + linux/amd64). Modules use
+  `<container_registry>/ampliresist-<tool>:<version>`; `--container_registry`
+  allows a mirror. A `conda` profile (Linux only; it stops early on macOS).
+- **`--medaka_model`**, required for `medaka_haploid`. Before, medaka silently
+  used its built-in default (R9.4.1 in nano-rave's medaka 1.4.4). The model is
+  recorded in `versions.yml`; a model file is staged so containers can see it.
+- **Preflight checks** before any work: reference FASTAs, Clair3 model files,
+  workbook type and existence, duplicate run names. Also a stop when the
+  drug-resistance analysis is asked for with a non-Clair3 caller, since stage 13
+  reads Clair3's GT/DP/AF.
+- `nextflow run . --help` (nf-schema help), `docs/workflow.mmd`/`.png` (step-level
+  diagram in nano-rave's style), model and reference provenance with checksums,
+  and a bash-3.2-safe `make_run_samplesheet.sh` with tests.
+
+### Changed
+
+- **The sequencing summary is optional.** Without one, pycoQC is skipped for that
+  run, which makes archived reads (e.g. from ENA) usable.
+- **Tool versions:**
+
+  | Tool | Before | Now |
+  |---|---|---|
+  | Clair3 | 1.0.10 | 2.0.6 (PyTorch models: `pileup.pt`, `full_alignment.pt`) |
+  | minimap2 | 2.24 | 2.31 |
+  | samtools | 1.15.1 | 1.25 |
+  | bedtools | 2.29.2 | 2.31.1 |
+  | htslib (was tabix) | 1.11 | 1.25 |
+  | NanoPlot | 1.38.0 | 1.48.0 |
+  | medaka | 1.4.4 | 1.11.3 |
+  | FreeBayes | 1.3.5 | 1.3.10 |
+  | R | 4.4.1 | 4.5.3 |
+  | Python | 3.10 | 3.14.10 |
+
+  pycoQC stays at 2.5.2, its last release.
+- **Clair3 model check:** it reads the PyTorch files now that every profile runs
+  Clair3 2.x. A second model, `r1041_e82_400bps_sup_g615`, is documented for
+  Guppy 6.x SUP data.
+
+### Known issues (fixed on a later branch)
+
+- **Mixed infections are reported as the reference allele** when Clair3 writes no
+  record or a RefCall at a mixed site (19 of 374 cells on the published data).
+  `--haploid_precise` is not the cause. Planned fix: genotype panel markers from
+  read counts.
+- **The per-sample genotype table codes non-reference, not resistant.** For dhps
+  A437G, "1" means wild type, because 3D7 carries 437G; the frequency tables are
+  correct.
+- **The artefact rule** was built on a constant ~65%/35% mixture seen across
+  mosquito samples. The reanalysis traced that mixture to a shared contaminant
+  on the flowcell, not to an assay property. `docs/CALLABILITY.md` and the comment
+  in `02_genotype_calls.R` need correcting.
+- **The positive control's genuine k13 C580Y is masked** by the artefact rule.
+
 ## Roadmap-driven publication figures
 
 - Replaced the exploratory eight-figure suite with five manuscript figures that follow the project visualization roadmap: geographic haplotype surveillance, multigenic UpSet intersections, ecological resistance abacus, vector/feeding complexity, and adjusted effect-size forest plots.
