@@ -22,10 +22,8 @@ genes** — this distinction is load-bearing for interpretation.
 | `msp1` (pfmsp1) | ✓ | Antigen / diversity | Merozoite surface protein 1 — genotyping/diversity & complexity-of-infection. **Not a drug-resistance gene.** |
 | `ama1`, `eba175`, `msp2` | ✗ (present, unused) | Antigen / diversity | Retained for reference; **not** in the active manifest. |
 
-Marker-level classification, QC status (accepted / reference_caveat / rejected_artifact /
-requires_validation) and interpretation scope are catalogued in
-`../../docs/objective3_marker_catalog.csv` and applied via `assets/resources/`
-(`DR_variant_info_v2.xlsx`, k13 WHO catalogue). Note `pfdhps` A437G carries a
+Marker-level classification is applied via `assets/resources/`
+(`DR_variant_info_v2.xlsx`, k13 WHO catalogue `k13_who_artemisinin_partial_resistance_markers.csv`). Note `pfdhps` A437G carries a
 reference-coding caveat (3D7 itself carries 437G).
 
 ## Source, build & orientation

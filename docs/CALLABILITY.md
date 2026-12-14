@@ -1,5 +1,19 @@
 # Callability: why four positions are reported NOT CALLABLE
 
+> **Correction (2026-12).** The explanation below is out of date. A later read-level
+> reanalysis of the same flowcell found that **every** barcode, including the
+> negative control and qPCR-negative samples, carried the same mixture at these
+> positions (for example mdr1 551 T at 0.63–0.69 across 86 other barcodes). The
+> signal is therefore DNA shared across the run, most likely contamination or
+> amplicon carry-over, and not a property of the assay on bloodmeal material.
+> On published DRAG1 dried-blood-spot data, mdr1 Y184F is real and callable.
+>
+> What still holds: those calls must not be reported as sample genotypes. What
+> changes: the problem is run contamination, which a run-level background check
+> against the negative control should catch, not a fixed list of masked positions.
+> This document and the `frac_het` rule in `bin/02_genotype_calls.R` will be
+> rewritten together when panel genotyping moves to read counts.
+
 `mdr1 Y184F`, `k13 C580Y`, `dhps K540N`, and `dhps A581G` are reported as
 **NOT CALLABLE** rather than as frequencies. This document is the evidence for
 that decision.

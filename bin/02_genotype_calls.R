@@ -963,7 +963,7 @@ if(nrow(vcf_tbl_all_k13)>0) {
       ## Is the mutation within the propeller domain/ WHO region to worry about?
       aa_change_info$WHO_ARTR_region <- ifelse(aa_change_info$codon_count >= 349, TRUE, FALSE)
       
-      ## Classify against the Objective 3 WHO K13 marker catalogue.
+      ## Classify against the WHO K13 marker catalogue.
       aa_change_info$k13_marker_classification <- k13_who_catalog$classification[
         match(aa_change_info$aa_mut, k13_who_catalog$aa_change)
       ]

@@ -19,6 +19,9 @@ reports for the numbers.
 - **The mixed container pins** (biocontainers, hkubal, gfanz) and the local
   `drag1-downstream` R image; `assets/runs.metadata_20260715.csv` (absolute
   local paths).
+- **Study-specific docs:** `docs/objective3_analysis_policy.md` and
+  `docs/objective3_marker_catalog.csv` (one study's policy and QC decisions)
+  moved out of the pipeline.
 
 ### Added
 
@@ -40,6 +43,11 @@ reports for the numbers.
 
 ### Changed
 
+- **Renamed to ampliresist** in the Nextflow manifest (`name`, new `homePage`),
+  the schema `$id`/title and the `main.nf` header (was `nano-rave-drag1`).
+- `docs/k13_who_framework_note.md` is now written for any Pf-positive sample.
+- `docs/CALLABILITY.md` carries a correction: the fixed mixture it explains was
+  run-wide shared DNA, not an assay property.
 - **The sequencing summary is optional.** Without one, pycoQC is skipped for that
   run, which makes archived reads (e.g. from ENA) usable.
 - **Tool versions:**

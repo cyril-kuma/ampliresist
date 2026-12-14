@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/waccbip/nano-rave-drag1/master/nextflow_schema.json",
-    "title": "nano-rave-drag1 pipeline parameters",
+    "$id": "https://raw.githubusercontent.com/cyril-kuma/ampliresist/main/nextflow_schema.json",
+    "title": "ampliresist pipeline parameters",
     "description": "ONT amplicon variant calling and P. falciparum drug-resistance genotyping",
     "type": "object",
     "defs": {

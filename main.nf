@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 /*
- * nano-rave-drag1
+ * ampliresist
  *
  * ONT amplicon variant calling and P. falciparum drug-resistance genotyping,
  * end to end in a single pipeline: raw flowcell output -> resistance-allele
