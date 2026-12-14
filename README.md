@@ -53,7 +53,8 @@ flowchart TD
     S10 --> vcf[(03_variants<br/>VCF)]:::out
 
     subgraph DR ["Drug resistance, pooled"]
-        S12[12 AMPLICON_COVERAGE]:::proc --> S13[13 GENOTYPE_CALLS]:::proc --> S14[14 RESISTANCE_FREQUENCIES]:::proc --> S15[15 SUMMARY_TABLES]:::proc
+        S12b[12b PANEL_PILEUP<br/>base counts per BAM]:::proc --> S13
+        S12[12 AMPLICON_COVERAGE]:::proc --> S13[13 GENOTYPE_CALLS<br/>panel calls from read counts]:::proc --> S14[14 RESISTANCE_FREQUENCIES]:::proc --> S15[15 SUMMARY_TABLES]:::proc
         S13 --> S17[17 COMPLEXITY_OF_INFECTION]:::proc
         S12 --> S14
         S12 --> S15
@@ -61,6 +62,7 @@ flowchart TD
     end
     S08 --> S12
     S11 --> S13
+    S07 --> S12b
     S11b --> S17
     sheet --> S12
     sheet --> S13
@@ -73,9 +75,15 @@ flowchart TD
     classDef out fill:#6AA84F,stroke:#274E13,color:#fff
 ```
 
-The drug-resistance steps produce amplicon coverage (12), genotype calls (13),
-resistance frequencies (14), summary tables (15) and conservative
-complexity-of-infection classifications (17). They read Clair3's VCFs;
+The drug-resistance steps produce amplicon coverage (12), base counts at every
+amplicon position (12b), genotype calls (13), resistance frequencies (14),
+summary tables (15) and conservative complexity-of-infection classifications (17).
+
+**Panel markers are genotyped from read counts**, not from variant-caller records:
+the majority allele at the position is the call, a call is flagged *mixed* when
+the second base has at least `--mixed_min_frac` of the reads, and a cell below
+`--min_cov` (or whose amplicon is below it) is NA, never wild type. Stage 13 still
+reads Clair3's VCFs for kelch13 discovery beyond the panel, csp and msp1;
 medaka haploid and FreeBayes give VCFs only.
 
 Alignment is the fan-out point: every retained barcode is aligned independently
@@ -174,10 +182,11 @@ only (`--drug_resistance false`).
 | `--medaka_model` | none | Required for `medaka_haploid`. A medaka `*_variant_*` model name or file matching the basecaller, e.g. `r1041_e82_400bps_sup_variant_v4.3.0` (Dorado v4.3.0 SUP) or `r1041_e82_400bps_sup_variant_g615` (Guppy 6.x SUP). |
 | `--clair3_model` | `assets/references/clair3_models/r1041_e82_400bps_sup_v430` | Must match the basecaller chemistry and hold `pileup.pt` + `full_alignment.pt` (Clair3 2.x). Use `r1041_e82_400bps_sup_g615` for Guppy 6.x SUP R10.4.1 data. |
 | `--clair3_args` | `--no_phasing_for_fa --include_all_ctgs --haploid_precise` | The first two are **required**: Clair3's phasing/contig filters assume human chromosomes and emit no genotypes on small Pf amplicons. `--haploid_precise` because *P. falciparum* is haploid. |
-| `--min_cov` | `50` | Amplicon median coverage **and** per-SNP depth threshold. |
+| `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. |
+| `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads. The majority call and the frequencies do not depend on it. |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
 | `--container_registry` | `ghcr.io/cyril-kuma` | Where the per-tool images live; change it for a mirror. |
-| `--drug_resistance` | `true` | Stages 12–15 and 17. |
+| `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
 
 Parameters are validated against `nextflow_schema.json` before any work starts.
 
@@ -192,7 +201,7 @@ linux/amd64, except medaka and pycoQC (amd64 only).
 | Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 04, 11b, 16 | `ampliresist-python:3.14.10` |
 | NanoPlot | 1.48.0 | 02 | `ampliresist-nanoplot:1.48.0` |
 | pycoQC | 2.5.2 | 03 | `ampliresist-pycoqc:2.5.2` |
-| minimap2, samtools | 2.31, 1.25 | 05–07 | `ampliresist-minimap2-samtools:2.31-1.25` |
+| minimap2, samtools | 2.31, 1.25 | 05–07, 12b | `ampliresist-minimap2-samtools:2.31-1.25` |
 | bedtools | 2.31.1 | 08 | `ampliresist-bedtools:2.31.1` |
 | Clair3 | 2.0.6 | 09a | `ampliresist-clair3:2.0.6` |
 | medaka | 1.11.3 | 09c | `ampliresist-medaka:1.11.3` |
@@ -214,6 +223,16 @@ Every run writes the versions it actually used to `pipeline_info/software_versio
     05_complexity/
   pipeline_info/                     timeline, report, trace, DAG, software_versions.yml
 ```
+
+Key genotype files in `04_resistance/02_genotype_calls/`:
+
+- `*_panel_read_calls.csv`: one row per sample x panel marker, with depth, REF and
+  ALT read counts, allele fractions, the majority call, the mixed flag, the call
+  with polarity applied (`resistant`) and a plain label (`call`).
+- `*_genotype_calls_samplecols.csv`: one row per marker, one column per sample.
+  `1` means the **non-reference** allele is the majority; the `coding` column says
+  whether that is resistant or, where 3D7 carries the mutant (dhps A437G),
+  sensitive.
 
 ## Safeguards
 

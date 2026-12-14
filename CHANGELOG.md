@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased: fix/read-count-genotyping (2026-12)
+
+### Fixed
+
+- **Mixed infections are no longer reported as the reference allele.** Panel
+  markers are genotyped from read counts at each position (new stage 12b
+  `PANEL_PILEUP`, `bin/_panel_calls.R`) instead of from Clair3 records, which
+  are missing or RefCall at many mixed sites. On published DRAG1 data (22 DBS)
+  this fixes the 19 of 374 cells the old logic got wrong; see
+  `planning/reanalysis/05_fix_report.md` in the project folder.
+- **The per-sample table says which way it reads:** a `coding` column (and
+  `aa_mut_name`, `ref_is_mutant`) on `*_genotype_calls_samplecols.csv`, plus a
+  long table `*_panel_read_calls.csv` with the reads behind every call.
+
+### Added
+
+- `--mixed_min_frac` (default 0.10): flags a panel call as mixed.
+- `tests/test_panel_calls.R`.
+
+### Changed
+
+- The artefact rule no longer masks panel cells. Its catalogue is still written,
+  for stage 17. A run-level background/contamination check is to replace it.
+- A sample_id on more than one (run, barcode) now stops stage 13 instead of
+  being merged silently.
+
 ## Unreleased: refactor/drag1-assay (2026-12)
 
 The pipeline is now framed as a tool for **DRAG1 assay data from any Pf-positive
