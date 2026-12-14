@@ -118,6 +118,14 @@
                     "description": "Amplicon median coverage AND per-SNP depth threshold",
                     "help_text": "Was 50x during the retired feasibility phase, which left dhfr callable in only 27.7% of samples."
                 },
+                "mixed_min_frac": {
+                    "type": "number",
+                    "default": 0.1,
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "Flag a panel call as mixed when the second most common base has at least this fraction of reads",
+                    "help_text": "Panel markers are called from read counts: the majority allele is the call, and this sets when the call is also flagged mixed. It does not change the majority call or the frequencies."
+                },
                 "analysis_date": {
                     "type": "string",
                     "hidden": true,

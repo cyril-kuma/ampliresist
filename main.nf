@@ -179,11 +179,13 @@ workflow {
         DRUG_RESISTANCE(
             ALIGN_AND_COVERAGE.out.bedgraphs.collect(),
             CALL_VARIANTS.out.vcfs_plain.collect(),
+            ALIGN_AND_COVERAGE.out.bam.map { meta, bam, bai, fasta, fai -> [ meta, bam, bai ] },
             CALL_VARIANTS.out.per_call.map { _run, tsv -> tsv }.collect(),
             ch_run_names,
             file(params.resources, checkIfExists: true),
             file(params.samplesheet, checkIfExists: true)
         )
+        ch_versions = ch_versions.mix(DRUG_RESISTANCE.out.versions)
     }
 
 

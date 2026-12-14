@@ -1,6 +1,7 @@
 //
 // 05 — Drug-resistance analysis, run ONCE over the pooled cohort.
 //
+//   BAMs ───────> 12b base counts ──┐
 //   bedGraphs ──> 12 amplicon coverage ──┬──> 14 frequencies ──> 15 summary tables
 //                                        │
 //   VCFs ───────> 13 genotype calls ─────┴──> 17 complexity of infection
@@ -23,6 +24,7 @@
 //
 
 include { AMPLICON_COVERAGE      } from '../../modules/local/12_amplicon_coverage'
+include { PANEL_PILEUP           } from '../../modules/local/12b_panel_pileup'
 include { GENOTYPE_CALLS         } from '../../modules/local/13_genotype_calls'
 include { RESISTANCE_FREQUENCIES } from '../../modules/local/14_resistance_frequencies'
 include { SUMMARY_TABLES         } from '../../modules/local/15_summary_tables'
@@ -32,6 +34,7 @@ workflow DRUG_RESISTANCE {
     take:
     bedgraphs     // [ bedGraph, ... ]  every run, collected
     vcfs          // [ vcf, ... ]       every run, collected
+    bams          // [ meta, bam, bai ] one per barcode x amplicon
     per_calls     // [ per_call.tsv, ... ] every run, collected
     run_names     // val: list of run ids in the cohort
     resources     // path: assets/resources
@@ -44,7 +47,12 @@ workflow DRUG_RESISTANCE {
     // whether the amplicon was callable in that specimen. Without it, a
     // low-coverage specimen with no variant record is indistinguishable from a
     // wild-type one, and gets reported as wild type.
-    GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, run_names, resources, samplesheet)
+    // 12b: base counts per BAM. Stage 13 genotypes the panel markers from these,
+    // so a mixed infection is called from its reads, not from a caller's record.
+    PANEL_PILEUP(bams)
+
+    GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, PANEL_PILEUP.out.counts.collect(),
+                   run_names, resources, samplesheet)
 
     RESISTANCE_FREQUENCIES(
         AMPLICON_COVERAGE.out.block,
@@ -70,4 +78,5 @@ workflow DRUG_RESISTANCE {
     frequencies    = RESISTANCE_FREQUENCIES.out.block
     summary        = SUMMARY_TABLES.out.block
     complexity     = COMPLEXITY_OF_INFECTION.out.block
+    versions       = PANEL_PILEUP.out.versions.first()
 }
