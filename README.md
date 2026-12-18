@@ -1,33 +1,92 @@
 # ampliresist
 
-ONT amplicon variant calling and *Plasmodium falciparum* drug-resistance
-genotyping — **one pipeline, one command**.
+Variant calling and *Plasmodium falciparum* drug-resistance genotyping for
+**DRAG1 amplicon assay** data sequenced on Oxford Nanopore. It works on any
+Pf-positive sample: blood, dried blood spots, mosquitoes. **One pipeline, one
+command**, from the flowcell output to the resistance-allele frequencies.
 
-Adapted from [sanger-pathogens/nano-rave](https://github.com/sanger-pathogens/nano-rave)
-(© 2022, 2023 Genome Research Ltd.).
+DRAG1 is the multiplex PCR of Girgis et al. 2023 (*Nat Microbiol* 8:2365):
+crt, dhfr, dhps, mdr1, kelch13 and csp, with msp1 as a separate reaction.
+The pipeline is adapted from [sanger-pathogens/nano-rave](https://github.com/sanger-pathogens/nano-rave)
+(© 2022, 2023 Genome Research Ltd.), which was itself adapted from
+[nf-core/nanoseq](https://github.com/nf-core/nanoseq). This version adds
+the pooled drug-resistance analysis (steps 12–17).
 
 ## Overview
 
-Five subworkflows compose the pipeline:
+Steps 1–11 follow nano-rave: read QC, alignment to each amplicon, coverage and
+variant calling. Steps 12–17 are the drug-resistance analysis.
+Yellow = input, blue = step, green = output. `docs/workflow.png` is the same diagram as an image.
 
 ```mermaid
-flowchart LR
-    accTitle: Ampliresist workflow overview
-    accDescr: Five-subworkflow data flow from sequencing runs and reference amplicons through read preparation, alignment, variant calling, and pooled drug-resistance analysis
+flowchart TD
+    accTitle: ampliresist workflow
+    accDescr: Steps 1 to 17 from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
 
-    runs[(runs.csv)] --> prepare_reads[01 Prepare reads]
-    refs[(Reference manifest)] --> prepare_refs[02 Prepare references]
-    prepare_reads --> align[03 Align and calculate coverage]
-    prepare_refs --> align
-    align --> call_variants[04 Call variants]
-    align --> drug_resistance[05 Drug-resistance analysis]
-    call_variants --> drug_resistance
-    drug_resistance --> results[(Pooled cohort results)]
+    runs[runs.csv<br/>fastq_pass/barcode* + optional summary]:::input
+    refs[reference manifest<br/>7 amplicons]:::input
+    sheet[sample sheet .xlsx<br/>+ assets/resources]:::input
+    model[Clair3 model<br/>or medaka model]:::input
+
+    runs --> S01[01 SORT_FASTQS<br/>merge per barcode, drop small barcodes]:::proc
+    runs -. summary given .-> S03[03 PYCOQC]:::proc
+    S01 --> S02[02 NANOPLOT]:::proc
+    S02 --> qc[(01_qc)]:::out
+    S03 --> qc
+
+    refs --> S04[04 NORMALISE_FASTA]:::proc --> S05[05 SAMTOOLS_FAIDX]:::proc --> S06[06 MINIMAP2_INDEX]:::proc
+
+    S01 --> S07[07 MINIMAP2_ALIGN<br/>each barcode x each amplicon]:::proc
+    S06 --> S07
+    S07 --> S08[08 BEDTOOLS_GENOMECOV]:::proc --> cov[(02_coverage<br/>bedGraph)]:::out
+
+    S07 --> S09a[09a CLAIR3<br/>default]:::proc
+    S01 --> S09c[09c MEDAKA_HAPLOID]:::proc
+    S06 --> S09c
+    S07 --> S09d[09d FREEBAYES]:::proc
+    model --> S09a
+    model --> S09c
+    S09a --> S10[10 BGZIP_TABIX]:::proc
+    S09c --> S10
+    S09d --> S10
+    S10 --> S11[11 GUNZIP_VCF]:::proc --> S11b[11b PER_CALL_TABLE]:::proc
+    S10 --> vcf[(03_variants<br/>VCF)]:::out
+
+    subgraph DR ["Drug resistance, pooled"]
+        S12b[12b PANEL_PILEUP<br/>base counts per BAM]:::proc --> S13
+        S12[12 AMPLICON_COVERAGE]:::proc --> S13[13 GENOTYPE_CALLS<br/>panel calls from read counts]:::proc --> S14[14 RESISTANCE_FREQUENCIES]:::proc --> S15[15 SUMMARY_TABLES]:::proc
+        S13 --> S17[17 COMPLEXITY_OF_INFECTION]:::proc
+        S12 --> S14
+        S12 --> S15
+        S13 --> S15
+    end
+    S08 --> S12
+    S11 --> S13
+    S07 --> S12b
+    S11b --> S17
+    sheet --> S12
+    sheet --> S13
+    S15 --> res[(04_resistance)]:::out
+    S17 --> res
+    res -.->|versions from every step| S16[16 DUMP_VERSIONS]:::proc --> info[(pipeline_info)]:::out
+
+    classDef input fill:#FFD966,stroke:#7F6000,color:#000
+    classDef proc fill:#3C78D8,stroke:#1C4587,color:#fff
+    classDef out fill:#6AA84F,stroke:#274E13,color:#fff
 ```
 
-The drug-resistance subworkflow produces amplicon coverage (stage 12), genotype
-calls (13), resistance frequencies (14), summary tables (15), and conservative
-complexity-of-infection classifications (17).
+The drug-resistance steps produce amplicon coverage (12), base counts at every
+amplicon position (12b), genotype calls (13), resistance frequencies (14),
+summary tables (15) and conservative complexity-of-infection classifications (17).
+
+**Panel markers are genotyped from read counts**, not from variant-caller records:
+the majority allele at the position is the call, a call is flagged *mixed* when
+the second base has at least `--mixed_min_frac` of the reads, and a cell below
+`--min_cov` (or whose amplicon is below it) is NA, never wild type. A position
+where neither REF nor ALT holds at least half of the reads is also NA
+(`no majority allele`), so a third base or noise can never read as wild type.
+Stage 13 still reads Clair3's VCFs for kelch13 discovery beyond the panel, csp
+and msp1; medaka haploid and FreeBayes give VCFs only.
 
 Alignment is the fan-out point: every retained barcode is aligned independently
 to each of the seven reference amplicons.
@@ -43,36 +102,52 @@ Production runs require cohort-specific sequencing data and metadata:
 
 | Input | Requirement | How to supply |
 |---|---|---|
-| Sequencing runs | one ONT flowcell directory per run, containing `fastq_pass/` and a sequencing summary | generate `assets/runs.csv` with `bin/make_run_samplesheet.sh` |
-| `assets/samplesheet.xlsx` | one metadata row per `(ont_multiplex_group, ont_barcode)` | build from `assets/samplesheet.template.csv`; override with `--samplesheet` if needed |
-| `--plot_metadata` | cleaned specimen-level ecological metadata CSV | used exclusively by the roadmap-driven publication-figure module; defaults to `../03_metadata/samplesheet_clean_metadata.csv` |
-| Clair3 model | must match the basecaller chemistry | use the bundled R10.4.1 model or pass a compatible directory with `--clair3_model` |
+| Sequencing runs | one ONT flowcell directory per run, containing `fastq_pass/barcode*/`; the sequencing summary is optional (run QC only) | generate `runs.csv` with `bin/make_run_samplesheet.sh`, or write it by hand |
+| Sample sheet (`.xlsx`) | one metadata row per `(ont_multiplex_group, ont_barcode)`; **not** in the repository (study data) | build from `assets/samplesheet.template.csv`; pass with `--samplesheet` (default `assets/samplesheet.xlsx`) |
+| Clair3 model | must match the basecaller chemistry; **not** in the repository (large binaries) | download per `assets/references/clair3_models/PROVENANCE.md` into `assets/references/clair3_models/`, or pass `--clair3_model` |
 
 The reference amplicon FASTAs (`assets/references/`) and the marker resources
 (`assets/resources/`) **are** included — the pipeline needs them to run.
 
 `run_name` in `--input` must match `ont_multiplex_group` in the sample sheet.
+Every barcode that has reads must have a row in the sample sheet: otherwise stage 13
+stops and names the missing `run/barcode`.
 
 ## Quick start
 
 ```bash
-cd 04_workflow
+# from the repository root
+nextflow run . --help                      # every parameter, grouped
 
-# 0. one-off: build the analysis container
-docker build -t drag1-downstream:1.0 -f containers/Dockerfile        containers/
+# 0. one-off, until the images are published: build the per-tool images locally
+containers/build_images.sh
 
-# 1. smoke test — self-contained, uses the bundled dataset in assets/test_data/
-nextflow run . -profile test,docker
+# 1. wiring check in seconds (no data needed beyond a runs.csv)
+nextflow run . -profile docker -stub-run --input runs.csv --samplesheet samplesheet.xlsx
 
-# 2. build the run samplesheet by scanning the data directory
-bin/make_run_samplesheet.sh ../02_data > assets/runs.csv
+# 2. build the run samplesheet by scanning a data directory
+bin/make_run_samplesheet.sh /path/to/data > runs.csv
 
-# 3. full run — all flowcells, one command
-nextflow run . -profile docker --input assets/runs.csv --outdir ../05_results -resume
+# 3. full run: all flowcells, one command
+nextflow run . -profile docker --input runs.csv --samplesheet samplesheet.xlsx \
+    --outdir results -resume
 ```
 
-Only `--input` is required; references, Clair3 model, sample sheet and resources
-all default under `assets/`.
+`--input` and a sample sheet are required. References and analysis resources ship
+in `assets/`; the Clair3 model must be downloaded once (see above).
+
+## Software profiles
+
+| Profile | Where | Notes |
+|---|---|---|
+| `docker` | any OS with Docker | recommended on a Mac |
+| `singularity` | HPC | same images as `docker` |
+| `conda` | Linux only | one env per tool from `envs/*.yml` (exact pins); stops early on macOS, because clair3, medaka and pycoQC have no macOS builds |
+| `sensitivity_10x` | any | add to a profile above (`-profile docker,sensitivity_10x`) to rerun with `--min_cov 10`; writes to `results_sensitivity_10x` unless `--outdir` is given |
+
+Clair3 2.x (the `conda` env) needs the PyTorch model files (`pileup.pt`,
+`full_alignment.pt`) in the `--clair3_model` directory; see
+`assets/references/clair3_models/PROVENANCE.md`.
 
 ## Inputs
 
@@ -81,8 +156,14 @@ cohort for the analyses.
 
 ```csv
 run_name,sequencing_dir,sequencing_summary
-LUC_DRAG1_IMPAVESRUN23_20250920,/…/20250920_1723_X1_FAZ03468_…,/…/sequencing_summary_….txt
+RUN01_20250920,/data/RUN01_20250920/20250920_1723_X1_FAZ00001_abc123,/data/RUN01_20250920/20250920_1723_X1_FAZ00001_abc123/sequencing_summary_FAZ00001_abc123.txt
+RUN02_ENA,/data/RUN02_ENA,
 ```
+
+`sequencing_summary` only feeds run-level QC (pycoQC). Leave it empty when a run
+has none, for example reads downloaded from ENA laid out as
+`fastq_pass/barcodeNN/`: pycoQC is then skipped for that run and everything else
+runs as normal.
 
 > `run_name` **must** match `ont_multiplex_group` in `assets/samplesheet.xlsx`.
 > Any run missing from the workbook aborts the analysis rather than being silently
@@ -102,14 +183,38 @@ only (`--drug_resistance false`).
 |---|---|---|
 | `--input` | *(required)* | Run samplesheet |
 | `--cohort_name` | `DRAG1_cohort` | Names the pooled sample set in the analysis outputs |
-| `--variant_caller` | `clair3` | The validated path. `medaka`, `medaka_haploid`, `freebayes` are inherited from upstream and **not validated for this assay**. |
-| `--clair3_model` | bundled R10.4.1 model | Must match the basecaller chemistry — the Clair3 image ships only R9.4.1 models. |
+| `--variant_caller` | `clair3` | The validated path. `medaka_haploid` (the caller used in Girgis et al. 2023) and `freebayes` are inherited from upstream for VCF output only and **not validated for this assay**; the drug-resistance analysis needs Clair3. nano-rave's diploid `medaka` caller was dropped (no medaka release has both its command and `medaka_haploid_variant`). |
+| `--medaka_model` | none | Required for `medaka_haploid`. A medaka `*_variant_*` model name or file matching the basecaller, e.g. `r1041_e82_400bps_sup_variant_v4.3.0` (Dorado v4.3.0 SUP) or `r1041_e82_400bps_sup_variant_g615` (Guppy 6.x SUP). |
+| `--clair3_model` | `assets/references/clair3_models/r1041_e82_400bps_sup_v430` | Must match the basecaller chemistry and hold `pileup.pt` + `full_alignment.pt` (Clair3 2.x). Use `r1041_e82_400bps_sup_g615` for Guppy 6.x SUP R10.4.1 data. |
 | `--clair3_args` | `--no_phasing_for_fa --include_all_ctgs --haploid_precise` | The first two are **required**: Clair3's phasing/contig filters assume human chromosomes and emit no genotypes on small Pf amplicons. `--haploid_precise` because *P. falciparum* is haploid. |
-| `--min_cov` | `50` | Amplicon median coverage **and** per-SNP depth threshold. |
-| `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. |
-| `--drug_resistance` | `true` | Stages 12–15, 17, and the consolidated publication-plot stage 18. |
+| `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. |
+| `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads. The majority call and the frequencies do not depend on it. |
+| `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
+| `--container_registry` | `ghcr.io/cyril-kuma` | Where the per-tool images live; change it for a mirror. |
+| `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
 
 Parameters are validated against `nextflow_schema.json` before any work starts.
+
+## Software versions
+
+Each step runs in its own image built from `envs/<tool>.yml` (`containers/build_images.sh`);
+`-profile conda` uses the same files. Images are built for linux/arm64 and
+linux/amd64, except medaka and pycoQC (amd64 only).
+
+| Tool | Version | Steps | Image |
+|---|---|---|---|
+| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 04, 11b, 16 | `ampliresist-python:3.14.10` |
+| NanoPlot | 1.48.0 | 02 | `ampliresist-nanoplot:1.48.0` |
+| pycoQC | 2.5.2 | 03 | `ampliresist-pycoqc:2.5.2` |
+| minimap2, samtools | 2.31, 1.25 | 05–07, 12b | `ampliresist-minimap2-samtools:2.31-1.25` |
+| bedtools | 2.31.1 | 08 | `ampliresist-bedtools:2.31.1` |
+| Clair3 | 2.0.6 | 09a | `ampliresist-clair3:2.0.6` |
+| medaka | 1.11.3 | 09c | `ampliresist-medaka:1.11.3` |
+| FreeBayes | 1.3.10 | 09d | `ampliresist-freebayes:1.3.10` |
+| htslib (bgzip, tabix) | 1.25 | 10, 11 | `ampliresist-htslib:1.25` |
+| R + tidyverse, vcfR, readxl, data.table, reshape2, cowplot, viridis | 4.5.3 | 12–15, 17 | `ampliresist-r-analysis:4.5.3` |
+
+Every run writes the versions it actually used to `pipeline_info/software_versions.yml`.
 
 ## Results
 
@@ -121,17 +226,18 @@ Parameters are validated against `nextflow_schema.json` before any work starts.
   04_resistance/                     pooled cohort
     01_coverage_qc/  02_genotype_calls/  03_frequencies/  04_summary/
     05_complexity/
-  05_plots/                          publication SVG/PNG figures and source CSVs
   pipeline_info/                     timeline, report, trace, DAG, software_versions.yml
 ```
 
-`05_plots` includes assay-performance, marker-frequency, UpSet/alluvial
-haplotype, artefact-QC, geographic, mutation-landscape, PCoA, co-occurrence
-network/matrix, average-linkage clustered heatmap, correspondence-analysis,
-mosaic, vector–parasite bipartite, haplotype-network, and forest-interval panels.
-Analyses that the available data cannot
-support (for example volcano plots or host-vector bipartite networks) are not
-fabricated.
+Key genotype files in `04_resistance/02_genotype_calls/`:
+
+- `*_panel_read_calls.csv`: one row per sample x panel marker, with depth, REF and
+  ALT read counts, allele fractions, the majority call, the mixed flag, the call
+  with polarity applied (`resistant`) and a plain label (`call`).
+- `*_genotype_calls_samplecols.csv`: one row per marker, one column per sample.
+  `1` means the **non-reference** allele is the majority; the `coding` column says
+  whether that is resistant or, where 3D7 carries the mutant (dhps A437G),
+  sensitive.
 
 ## Safeguards
 
@@ -154,8 +260,8 @@ Post-run, `tests/validate_cohort.py` re-checks the published results
 independently:
 
 ```bash
-tests/validate_cohort.py --outdir ../05_results/v2 \
-    --input assets/runs.csv --samplesheet assets/samplesheet.xlsx
+tests/validate_cohort.py --outdir results \
+    --input runs.csv --samplesheet samplesheet.xlsx
 ```
 
 > A clean integer scaling factor between a single run and a pooled cohort is **not**
@@ -165,8 +271,8 @@ tests/validate_cohort.py --outdir ../05_results/v2 \
 
 | | |
 |---|---|
-| `nextflow run . -profile test,docker -stub-run` | validates the whole channel topology in seconds |
-| `nextflow run . -profile test,docker` | **self-contained** end-to-end run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). Spans two runs, so it exercises the pooled-cohort path and the (run, barcode) join. |
+| `nextflow run . -profile docker -stub-run …` | validates the whole channel topology in seconds |
+| `nextflow run . -profile test,docker` | end-to-end run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). Spans two runs, so it exercises the pooled-cohort path and the (run, barcode) join. **The test data is study data and is not distributed**, so this only works where it exists locally. |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
 ## Layout
@@ -178,7 +284,7 @@ nextflow_schema.json     parameter validation (nf-schema)
 conf/                    base (resources) · modules (publishDir, ext.args) · test
 modules/local/           one process per file, numbered by execution order
   01_sort_fastqs … 08_bedtools_genomecov
-  09a_clair3 / 09b_medaka / 09c_medaka_haploid / 09d_freebayes   (alternatives)
+  09a_clair3 / 09c_medaka_haploid / 09d_freebayes   (alternatives)
   10_bgzip_tabix · 11_gunzip_vcf · 11b_per_call_table
   12_amplicon_coverage … 15_summary_tables      (drug resistance)
   16_dump_versions · 17_complexity_of_infection
@@ -191,17 +297,29 @@ bin/                     executables, staged onto PATH inside each task
   (+ _setup.R, _pipeline_paths.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
-containers/              Dockerfile (R environment for the analysis stages)
-docs/                    analysis policy, marker catalogue, provenance/
+envs/                    one conda env per tool (exact pins); also the image recipes
+containers/              Dockerfile.tool + build_images.sh (per-tool images)
+docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/
 ```
 
 ## Notes
 
-- Runs under Nextflow's **strict syntax parser** (tested on 26.04).
+- Passes `nextflow lint` (strict syntax) on Nextflow 25.10.4, the version it is tested with.
 - **Editing anything in `bin/` invalidates the entire `-resume` cache** — Nextflow
   fingerprints the `bin/` directory into every task hash. Plan R-script changes
   before a long run, not during one.
 - Editing `nextflow.config` also invalidates the cache; use `-c my.config` for
   one-off overrides.
-- The downstream analysis image is built locally and is not in a registry.
-- Retired material is in `../07_archive/`.
+- The images are built locally with `containers/build_images.sh` until they are published.
+
+## Citations
+
+If you use this pipeline, please cite the assay and the original pipeline:
+
+> Girgis ST, Adika E, Nenyewodey FE, *et al.* Drug resistance and vaccine target
+> surveillance of *Plasmodium falciparum* using nanopore sequencing in Ghana.
+> *Nature Microbiology* 8:2365–2377 (2023). doi:10.1038/s41564-023-01516-6
+
+nano-rave was adapted from [nf-core/nanoseq](https://github.com/nf-core/nanoseq)
+(Chen *et al.*, bioRxiv 2021, doi:10.1101/2021.04.21.440736). Tool citations are in
+[CITATIONS.md](./CITATIONS.md).

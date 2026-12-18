@@ -1,0 +1,7 @@
+# NanoPlot read QC (module 02_nanoplot).
+name: nanoplot
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::nanoplot=1.48.0

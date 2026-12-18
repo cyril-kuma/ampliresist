@@ -7,9 +7,11 @@
 process SORT_FASTQS {
     tag "${run_name}"
     label 'process_low'
+    container "${params.container_registry}/ampliresist-python:3.14.10"
+    conda "${moduleDir}/../../envs/python.yml"
 
     input:
-    tuple val(run_name), path(sequencing_dir, stageAs: 'seqdir'), path(sequencing_summary)
+    tuple val(run_name), path(sequencing_dir, stageAs: 'seqdir')
 
     output:
     tuple val(run_name), path("*.fastq.gz"), emit: fastqs

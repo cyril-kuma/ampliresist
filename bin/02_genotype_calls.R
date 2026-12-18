@@ -9,12 +9,13 @@ local({
   assign("NR_BIN", dirname(normalizePath(f[1])), envir = .GlobalEnv)
 })
 source(file.path(NR_BIN, "_setup.R"))
+source(file.path(NR_BIN, "_panel_calls.R"))
 
-########### R script: process Clair3 haploid VCFs into per-sample genotype/haplotype calls
-### Current canonical run uses HAPLOID Clair3 calls:
-### confident hom-alt = mutant; heterozygous-pattern calls are not counted as
-### confident mutants (see the writeups; the former stage 5 feasibility analysis
-### that also discussed this was retired in 2026-07).
+########### R script: per-sample genotype/haplotype calls.
+### Panel markers are genotyped from read counts at each position (stage 12b,
+### bin/_panel_calls.R): majority allele, a mixed flag, NA below the depth
+### threshold. The Clair3 VCFs are still read for k13 discovery, csp/msp1 and the
+### artefact catalogue used by stage 17.
 
 ##################### R script to read in BED files to check coverage
 
@@ -26,6 +27,7 @@ library("readxl")
 out_variant_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_variants_linked_to_metadata_intermediate_file.csv")) # for vcf_varcount_df4
 out_variant_info2_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_variants_linked_to_metadata_intermediate_file2.csv")) # for vcf_tbl_all_varinfo2
 out_keysnp_allsamp_genotypes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_samplecols.csv")) # for keysnps_allsamps_gt
+out_panel_calls_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_panel_read_calls.csv")) # for panel_calls
 out_keysnp_allsamp_genotypes_samprows_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_haplotypes_samplerows_v2.csv")) # for snp_calls_t3
 out_k13_calls_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_k13_variant_info.csv")) # for k13_snps_allsamps_df
 out_csp_genotypes_long_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_nref_genotype_calls_long.csv")) # for vcf_tbl_all_csp
@@ -333,15 +335,16 @@ ifelse(sum(vcf_tbl_all_varinfo$gene_check_temp)==0,
 
 ### Now filter SNPs by quality score, biallelic PASS status, and configured DP threshold
 
-# CHANGED 2026-07: per-SNP depth filter is >=10x (was 50x), matching the amplicon
-# coverage threshold in stage 1. Override with env var NANORAVE_MIN_DP.
-min_snp_dp <- as.numeric(Sys.getenv("NANORAVE_MIN_DP", unset = "10"))
+# Per-SNP depth filter, matching the amplicon coverage threshold in stage 1 (50x
+# primary, --min_cov; 10x is the secondary sensitivity analysis). The pipeline
+# always passes it. Override with env var NANORAVE_MIN_DP.
+min_snp_dp <- as.numeric(Sys.getenv("NANORAVE_MIN_DP", unset = "50"))
 vcf_tbl_all_varinfo2 <- vcf_tbl_all_varinfo %>%
   filter(Filter=="PASS" & # quality pass
            Qual >= 1 & # Quality score >=1 (NOTE: Clair3 QUAL here maxes ~27, so this is effectively no quality filter)
            nchar(Ref) < 2 & # single SNP ref
            nchar(Alt) < 2 & # single SNP alt (ie biallelic)
-           DP >= min_snp_dp) # per-SNP read depth (default 50x; was 10x)
+           DP >= min_snp_dp) # per-SNP read depth
 
 dim(vcf_tbl_all_varinfo)
 dim(vcf_tbl_all_varinfo2)
@@ -490,8 +493,8 @@ artefact_ids <- artefact_stats$snp_id[artefact_stats$is_artefact]
 artefact_ids <- artefact_ids[!is.na(artefact_ids)]
 
 if (length(artefact_ids) > 0) {
-  message("[stage2] SYSTEMATIC ARTEFACT positions detected (recurrent, intermediate AF, tight sd) - ",
-          "these codons are marked NOT CALLABLE (NA), not wild-type: ",
+  message("[stage2] artefact catalogue (Clair3 records; used by stage 17, not by the panel ",
+          "calls, which come from read counts): recurrent intermediate-AF positions ",
           paste(artefact_ids, collapse = ", "))
 } else {
   message("[stage2] no systematic-artefact positions detected (cohort n=", n_field_specimens, ").")
@@ -620,151 +623,72 @@ write.csv(snp_data_v2 %>% select(snp_id, aa_mut_name, aa_ref, aa_alt,
           file = file.path(analysis_dr_2, paste0(MinION_run_name, "_marker_polarity.csv")),
           row.names = FALSE)
 
-colnames(vcf_tbl_all_varinfo2)
-sample_snp_calls_col <- c("sample_id",
-                          "snp_id",
-                          "genotype")
-sample_snp_calls <- vcf_tbl_all_varinfo2 %>%
-  select(all_of(sample_snp_calls_col))
-
-### Make separate genotype calls for each sample in the batch
-
-# Create integer for each group
-sample_snp_calls <- sample_snp_calls %>%
-  mutate(sample_integer = cumsum(!duplicated(sample_id)))
-
-
-# loop through each sample integer to make list of genotype calls to add each one as a column to the key SNPs
-
-maxn <- max(sample_snp_calls$sample_integer)
-
-mylist_sample_vars <- list()
-
-for (k in 1:maxn) {
-  
-  sub <- sample_snp_calls %>%
-    filter(sample_integer==k) %>%
-    select(c("snp_id", "sample_id", "genotype"))
-  
-  ncolname <- sub[1,"sample_id"]
-  
-  colnames(sub) <- c("snp_id","sample_id",ncolname)
-  
-  sub <- sub %>% select(c("snp_id", ncolname))
-  
-  mylist_sample_vars[[k]] <- sub
-  
-}
-
-#mylist_sample_vars[[3]]
-#length(mylist_sample_vars)
-
-# get the list of SNPs to be included
-snp_list <- snp_data_v2 %>%
-  select("snp_id") %>%
-  arrange(snp_id)
-head(snp_list)
-
-
-# Add the genotype calls to the snp_list for each sample, to standardise row number
-  
-for(m in 1:maxn) {
-  mylist_sample_vars[[m]] <- left_join(snp_list, mylist_sample_vars[[m]], by="snp_id") %>%
-    arrange(snp_id) %>% # make sure all in the same order so can cbind it all together
-    select(-snp_id) # now drop the snp id columns to cbind all the genotypes together
-}
-
-
-#mylist_sample_vars[[60]]
-#nrow(mylist_sample_vars[[1]]) # should be number of key_snps == 17
-
-# Define a function to drop rows from a data frame if it has more than 17 rows
-drop_rows_greater_than_17 <- function(mylist_sample_vars) {
-  if (nrow(mylist_sample_vars) > 17) {
-    mylist_sample_vars <- mylist_sample_vars[1:17, ]  # Keep only the first 17 rows
-  }
-  return(mylist_sample_vars)
-}
-
-# Apply the function to each data frame in mylist_sample_vars
-mylist_sample_vars <- lapply(mylist_sample_vars, drop_rows_greater_than_17)
-
-
-
-
-
-# cbind the genotype calls
-keysnps_allsamps_gt_novars <- do.call(cbind, mylist_sample_vars)
-
-# and cbind the snp info back in
-keysnps_allsamps_gt <- cbind(snp_list, keysnps_allsamps_gt_novars)
-
-## Replace NA with wild-type genotype call.
+# ---------------------------------------------------------------------------
+# PANEL GENOTYPES FROM READ COUNTS (2026-12)
 #
-# Legitimate ONLY when the amplicon was actually CALLABLE in that specimen. Then
-# "no variant record" really does mean "matches the reference", i.e. wild type.
+# Each panel marker is called from the bases the reads carry at that position
+# (stage 12b base counts), not from whether Clair3 wrote a record there. The old
+# record-based fill reported mixed infections as wild type: on published DRAG1
+# data 19/374 cells, 5 with a mutant majority (reanalysis report 4). Rules are in
+# bin/_panel_calls.R. The Clair3 records above are still used for k13 discovery,
+# csp/msp1 and the artefact catalogue (stage 17); the artefact rule no longer
+# masks panel cells.
 #
-# It is NOT legitimate in two other cases, and a blanket NA -> 0 silently commits
-# both -- re-creating the very "missing == wild type" error this pipeline exists
-# to avoid:
-#
-#   1. ARTEFACT-masked codons, deliberately set to NA above. Filling them
-#      resurrects them as confident wild-type calls and manufactures a bogus
-#      rule-out for a codon that was never measurable.
-#
-#   2. Specimens BELOW the coverage threshold for that gene. Here "no variant
-#      record" means "we could not see", not "wild type". This one is severe:
-#      dhfr is callable in only ~28% of specimens, so the fill was declaring ~68
-#      of 94 specimens fully wild-type (NCSI) for a gene that was never read in
-#      them -- deflating inferred pyrimethamine resistance from 92% (among
-#      callable specimens) to 25%.
-#
-# So: fill NA -> 0, then restore NA on (a) artefact codons and (b) every
-# (specimen, gene) cell that never reached the coverage threshold.
-keysnps_allsamps_gt <- keysnps_allsamps_gt %>% replace(is.na(.), 0)
+# `genotype` keeps its meaning, 1 = non-reference majority: the haplotype builder
+# below and stage 14's polarity correction both rely on it.
+# ---------------------------------------------------------------------------
+mixed_min_frac <- as.numeric(Sys.getenv("NANORAVE_MIXED_MIN_FRAC", unset = "0.10"))
+base_counts <- nr_read_base_counts(nr_env("NANORAVE_BASE_COUNTS_DIR",
+                                          file.path(input_run_dir, "base_counts")))
 
-sample_cols <- setdiff(names(keysnps_allsamps_gt), "snp_id")
+panel_samples <- nr_match_panel_samples(base_counts$bams, meta_ed)
 
-if (length(artefact_ids) > 0) {
-  artefact_rows <- keysnps_allsamps_gt$snp_id %in% artefact_ids
-  if (any(artefact_rows)) {
-    keysnps_allsamps_gt[artefact_rows, sample_cols] <- NA
-    message("[stage2] restored NA (not callable) on ", sum(artefact_rows),
-            " artefact codon(s) after the wild-type fill: ",
-            paste(keysnps_allsamps_gt$snp_id[artefact_rows], collapse = ", "))
-  }
-}
+panel_calls <- nr_panel_calls(base_counts$counts, snp_data_v2, panel_samples,
+                              min_depth = min_snp_dp, mixed_min_frac = mixed_min_frac)
+panel_calls <- merge(panel_samples, panel_calls, by = c("run", "ont_barcode"))
 
-## Mask (specimen, gene) cells that never reached the coverage threshold.
+## Mask (specimen, gene) cells whose amplicon never reached the coverage threshold.
+# Stage 14 uses the same amplicon-level callability for its denominators, so a
+# marker must not be callable here when its amplicon is not callable there.
 cov_file <- Sys.getenv("NANORAVE_COVERAGE_TABLE", unset = "")
-if (nzchar(cov_file) && file.exists(cov_file)) {
-  cov_tbl  <- readr::read_csv(cov_file, show_col_types = FALSE)
-  cov_cols <- grep("_coverage_above_threshold$", names(cov_tbl), value = TRUE)
-
-  n_masked <- 0L
-  for (cc in cov_cols) {
-    gene <- sub("_coverage_above_threshold$", "", cc)
-    gene_rows <- grepl(paste0("^", gene, "_"), keysnps_allsamps_gt$snp_id)
-    if (!any(gene_rows)) next
-
-    callable <- as.character(cov_tbl[[cc]]) %in% c("TRUE", "true", "1", "yes")
-    uncallable_ids <- cov_tbl$sample_id[!callable]
-    bad_cols <- intersect(sample_cols, as.character(uncallable_ids))
-    if (length(bad_cols) == 0) next
-
-    keysnps_allsamps_gt[gene_rows, bad_cols] <- NA
-    n_masked <- n_masked + length(bad_cols)
-    message("[stage2] ", gene, ": masked ", length(bad_cols),
-            " specimen(s) below the ", min_cov_threshold, "x threshold ",
-            "(NOT wild type - not callable)")
-  }
-  if (n_masked == 0L)
-    message("[stage2] coverage mask: every specimen was callable at every gene")
-} else {
+if (!(nzchar(cov_file) && file.exists(cov_file))) {
   stop("[stage2] NANORAVE_COVERAGE_TABLE is not set or missing (", cov_file, ").\n",
        "  Without per-specimen callability, low-coverage specimens would be filled\n",
        "  in as WILD TYPE, which deflates every resistance estimate. Refusing to guess.")
 }
+cov_tbl  <- readr::read_csv(cov_file, show_col_types = FALSE)
+cov_cols <- grep("_coverage_above_threshold$", names(cov_tbl), value = TRUE)
+amplicon_ok <- cov_tbl %>%
+  select(sample_id, all_of(cov_cols)) %>%
+  mutate(across(all_of(cov_cols), ~ as.character(.x) %in% c("TRUE", "true", "1", "yes"))) %>%
+  pivot_longer(-sample_id, names_to = "gene", values_to = "amplicon_ok") %>%
+  mutate(gene = sub("_coverage_above_threshold$", "", gene),
+         sample_id = as.character(sample_id)) %>%
+  distinct()
+panel_calls <- panel_calls %>%
+  left_join(amplicon_ok, by = c("sample_id", "gene")) %>%
+  mutate(amplicon_ok = dplyr::coalesce(amplicon_ok, TRUE),
+         masked      = !amplicon_ok & !is.na(genotype),
+         genotype    = ifelse(amplicon_ok, genotype, NA_integer_),
+         mixed       = ifelse(amplicon_ok, mixed, NA),
+         resistant   = ifelse(amplicon_ok, resistant, NA_integer_),
+         call        = ifelse(amplicon_ok, call, "not callable")) %>%
+  arrange(run, ont_barcode, snp_id)
+message("[stage2] panel calls: ", nrow(panel_calls), " sample x marker cells; ",
+        paste(names(table(panel_calls$call)), table(panel_calls$call), sep = "=", collapse = "  "),
+        "; ", sum(panel_calls$masked), " masked for amplicon coverage below ",
+        min_cov_threshold, "x")
+panel_calls$masked <- NULL
+
+# Wide table: one row per marker, one column per sample (sample-sheet order of run, barcode).
+snp_list <- snp_data_v2 %>% select(snp_id) %>% arrange(snp_id)
+keysnps_allsamps_gt <- panel_calls %>%
+  select(sample_id, snp_id, genotype) %>%
+  pivot_wider(names_from = sample_id, values_from = genotype)
+keysnps_allsamps_gt <- left_join(snp_list, keysnps_allsamps_gt, by = "snp_id") %>%
+  as.data.frame()
+keysnps_allsamps_gt <- keysnps_allsamps_gt[, c("snp_id", panel_samples$sample_id), drop = FALSE]
+sample_cols <- setdiff(names(keysnps_allsamps_gt), "snp_id")
 
 
 ############ Check out the drug resistance (minus kelch13) genotype data!
@@ -963,7 +887,7 @@ if(nrow(vcf_tbl_all_k13)>0) {
       ## Is the mutation within the propeller domain/ WHO region to worry about?
       aa_change_info$WHO_ARTR_region <- ifelse(aa_change_info$codon_count >= 349, TRUE, FALSE)
       
-      ## Classify against the Objective 3 WHO K13 marker catalogue.
+      ## Classify against the WHO K13 marker catalogue.
       aa_change_info$k13_marker_classification <- k13_who_catalog$classification[
         match(aa_change_info$aa_mut, k13_who_catalog$aa_change)
       ]
@@ -1133,39 +1057,14 @@ snp_calls_t2 %>% filter(dhfr_haplotype=="Other")
 # WT = SAKAA; 3D7 = SGKAA
 #
 # ---------------------------------------------------------------------------
-# dhps codon 581 (dhps_1742_CG) is ARTEFACT-MASKED (NA) for the marker-prevalence
-# table, because the position carries a systematic ~0.53-AF heterozygous miscall.
-# But the 5-codon dhps haplotype NEEDS a value at 581, and leaving it NA would
-# turn EVERY dhps haplotype into NA.
-#
-# Judgement call, stated explicitly: for HAPLOTYPE construction only, codon 581 is
-# taken as REFERENCE (581A). Justification - Girgis 2023 reports A581G at 2.0% in
-# Ghana and Amenga-Etego reports it as rare, so a genuine 581G in ~48% of specimens
-# is not credible; the ALT signal is the artefact. Reference is the best estimate.
-#
-# The two outputs therefore say different, and both honest, things:
-#   * haplotype table   -> SGKAA (581 assumed reference; flagged below)
-#   * prevalence table  -> A581G = NOT CALLABLE (we cannot CONFIDENTLY RULE OUT
-#                          low-frequency 581G at a corrupted position)
+# dhps codon 581 (dhps_1742_CG), like every other panel marker, is genotyped from
+# read counts (see "PANEL GENOTYPES FROM READ COUNTS" above) and the artefact rule
+# no longer masks it. The haplotype below therefore uses the observed 581 call.
+# A specimen with no call at any of the five codons (below the depth threshold)
+# gets NA for that codon and so an NA haplotype; nothing is assumed to be reference.
+# (Before the read-count change this codon was masked and taken as 581A for
+# haplotype construction only; that substitution is gone.)
 # ---------------------------------------------------------------------------
-hap_artefact_codons <- intersect(artefact_ids, c("dhps_1742_CG", "dhps_1620_AT"))
-if (length(hap_artefact_codons) > 0) {
-  message("[stage2] haplotype construction: taking artefact codon(s) ",
-          paste(hap_artefact_codons, collapse = ", "),
-          " as REFERENCE (see comment). The marker table still reports them as NOT CALLABLE.")
-}
-snp_calls_t2$dhps_581_not_callable <- "dhps_1742_CG" %in% artefact_ids
-
-# Remember which cells are artefact-NA, coalesce to reference FOR HAPLOTYPE
-# CONSTRUCTION ONLY, and restore the NA afterwards (see restore block below).
-# Without the restore, the coalesce would permanently overwrite the columns and the
-# marker-prevalence table would report a bogus "0/413, 95% CI 0-0.9%" rule-out for
-# codons that were never callable.
-.hap_fill_cols <- intersect(c("dhps_1742_CG", "dhps_1620_AT"), names(snp_calls_t2))
-.hap_na_mask <- lapply(snp_calls_t2[.hap_fill_cols], is.na)
-snp_calls_t2 <- snp_calls_t2 %>%
-  mutate(across(all_of(.hap_fill_cols), ~ dplyr::coalesce(.x, 0)))
-
 snp_calls_t2 <- within(snp_calls_t2, {
   dhps_haplotype <-
     ifelse( (dhps_1306_TG==1 &
@@ -1269,16 +1168,6 @@ snp_calls_t2 %>% count(dhfr_dhps_haplotype) %>% arrange(desc(n))
 # Sulfadoxine = SX
 # https://www.wwarn.org/sites/default/files/drug-abbreviations.pdf
 
-# Haplotypes are built. Restore the artefact NAs so the marker-prevalence table
-# reports those codons as NOT CALLABLE rather than as a confident 0%.
-for (.cc in .hap_fill_cols) {
-  snp_calls_t2[[.cc]][.hap_na_mask[[.cc]]] <- NA
-}
-if (length(.hap_fill_cols) > 0) {
-  message("[stage2] restored artefact NA on ", paste(.hap_fill_cols, collapse = ", "),
-          " after haplotype construction (marker table will show NOT CALLABLE).")
-}
-
 snp_calls_t3 <- within(snp_calls_t2, {
   
   CQ <- ifelse(crt_227_AC==1,"R",
@@ -1377,7 +1266,19 @@ head(csp_samp_calls)
 # Core drug resistance SNP info in various formats
 write.csv(vcf_varcount_df4, file=out_variant_info_fn, row.names=FALSE)
 write.csv(vcf_tbl_all_varinfo2, file=out_variant_info2_fn, row.names=FALSE)
-write.csv(keysnps_allsamps_gt, file=out_keysnp_allsamp_genotypes_fn, row.names=FALSE)
+# Per-sample table, labelled: 1 = the NON-REFERENCE allele is the majority. Where
+# the 3D7 reference carries the mutant (ref_is_mutant, e.g. dhps A437G) that means
+# SENSITIVE, so the coding column says which way each row reads.
+keysnps_labelled <- snp_data_v2 %>%
+  select(snp_id, aa_mut_name, ref_is_mutant) %>%
+  mutate(coding = ifelse(ref_is_mutant,
+                         "1 = non-reference majority = SENSITIVE (3D7 carries the mutant)",
+                         "1 = non-reference majority = resistant")) %>%
+  right_join(keysnps_allsamps_gt, by = "snp_id") %>%
+  arrange(snp_id)
+write.csv(keysnps_labelled, file=out_keysnp_allsamp_genotypes_fn, row.names=FALSE)
+# Long table with the read counts behind every call.
+write.csv(panel_calls, file=out_panel_calls_fn, row.names=FALSE)
 write.csv(snp_calls_t3, file=out_keysnp_allsamp_genotypes_samprows_fn, row.names=FALSE)
 
 # kelch13 variant info. Always written - an empty table with headers is a valid

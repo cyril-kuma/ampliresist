@@ -1,0 +1,9 @@
+# pycoQC run QC from the sequencing summary (module 03_pycoqc).
+# linux-64 only: pycoQC 2.5.2 (last release, 2020) pins numpy 1.17 / pandas 0.25 /
+# h5py 2.9 / pysam 0.15, which have no ARM builds. Runs emulated on Apple Silicon.
+name: pycoqc
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::pycoqc=2.5.2

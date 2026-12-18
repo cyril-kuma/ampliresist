@@ -1,14 +1,151 @@
 # Changelog
 
-## Roadmap-driven publication figures
+## Unreleased: fix/read-count-genotyping (2026-12)
+
+### Fixed
+
+- **Mixed infections are no longer reported as the reference allele.** Panel
+  markers are genotyped from read counts at each position (new stage 12b
+  `PANEL_PILEUP`, `bin/_panel_calls.R`) instead of from Clair3 records, which
+  are missing or RefCall at many mixed sites. On published DRAG1 data (22 DBS)
+  this fixes the 19 of 374 cells the old logic got wrong; see
+  `planning/reanalysis/05_fix_report.md` in the project folder.
+- **The per-sample table says which way it reads:** a `coding` column (and
+  `aa_mut_name`, `ref_is_mutant`) on `*_genotype_calls_samplecols.csv`, plus a
+  long table `*_panel_read_calls.csv` with the reads behind every call.
+
+### Fixed (continued)
+
+- **No majority allele is NA, not wild type.** A panel cell is genotype 0 only when
+  REF holds at least half of the reads, and 1 only when ALT does; otherwise it is
+  NA with call `no majority allele`, so the `ref_is_mutant` flip (dhps A437G) can
+  never turn a third-base majority into `resistant`.
+- **`bin/make_run_samplesheet.sh` accepts a run with no sequencing summary** (empty
+  column plus a warning), matching the optional summary in the pipeline. More than
+  one summary is still an error.
+- **An unmatched barcode stops stage 13.** A barcode with reads but no row in the
+  sample sheet used to be dropped with a message; the run now stops and names the
+  `run/barcode` (`nr_match_panel_samples`, tested in `tests/test_panel_calls.R`).
+- **`-profile sensitivity_10x` no longer overwrites the 50x results:** it writes to
+  `results_sensitivity_10x` unless `--outdir` is given.
+- **`--min_cov` defaults agree on 50.** The schema, and the R scripts' fallback when
+  the pipeline does not pass it, said 10; `nextflow.config` and the README said 50.
+
+### Added
+
+- `--mixed_min_frac` (default 0.10): flags a panel call as mixed.
+- `tests/test_panel_calls.R`.
+
+### Changed
+
+- The artefact rule no longer masks panel cells. Its catalogue is still written,
+  for stage 17. A run-level background/contamination check is to replace it.
+- A sample_id on more than one (run, barcode) now stops stage 13 instead of
+  being merged silently.
+
+## Unreleased: refactor/drag1-assay (2026-12)
+
+The pipeline is now framed as a tool for **DRAG1 assay data from any Pf-positive
+sample**, not one study. It was tested on published DRAG1 data
+(Girgis et al. 2023, ENA PRJEB60231, 22 dried blood spots); see the reanalysis
+reports for the numbers.
+
+### Removed
+
+- **Stage 18 (publication figures)** and its parameters (`--plot_metadata`,
+  `--plot_geo_dir`), `bin/07_build_*` and the module. They were specific to one
+  study's metadata. This supersedes the "Roadmap-driven publication figures"
+  section below.
+- **The diploid `medaka` caller (`--variant_caller medaka`, module 09b).**
+  `medaka_variant` is absent from medaka 1.5–1.11, and medaka 2.x, which brought
+  it back with different outputs, removed `medaka_haploid_variant`.
+- **The mixed container pins** (biocontainers, hkubal, gfanz) and the local
+  `drag1-downstream` R image; `assets/runs.metadata_20260715.csv` (absolute
+  local paths).
+- **Study-specific docs:** `docs/objective3_analysis_policy.md` and
+  `docs/objective3_marker_catalog.csv` (one study's policy and QC decisions)
+  moved out of the pipeline.
+
+### Added
+
+- **One conda env per tool (`envs/*.yml`, exact pins) and one image per tool**
+  built from it (`containers/Dockerfile.tool`, `containers/build_images.sh`;
+  linux/arm64 + linux/amd64). Modules use
+  `<container_registry>/ampliresist-<tool>:<version>`; `--container_registry`
+  allows a mirror. A `conda` profile (Linux only; it stops early on macOS).
+- **`--medaka_model`**, required for `medaka_haploid`. Before, medaka silently
+  used its built-in default (R9.4.1 in nano-rave's medaka 1.4.4). The model is
+  recorded in `versions.yml`; a model file is staged so containers can see it.
+- **Preflight checks** before any work: reference FASTAs, Clair3 model files,
+  workbook type and existence, duplicate run names. Also a stop when the
+  drug-resistance analysis is asked for with a non-Clair3 caller, since stage 13
+  reads Clair3's GT/DP/AF.
+- `nextflow run . --help` (nf-schema help), `docs/workflow.mmd`/`.png` (step-level
+  diagram in nano-rave's style), model and reference provenance with checksums,
+  and a bash-3.2-safe `make_run_samplesheet.sh` with tests.
+
+### Changed
+
+- **Renamed to ampliresist** in the Nextflow manifest (`name`, new `homePage`),
+  the schema `$id`/title and the `main.nf` header (was `nano-rave-drag1`).
+- `docs/k13_who_framework_note.md` is now written for any Pf-positive sample.
+- `docs/CALLABILITY.md` carries a correction: the fixed mixture it explains was
+  run-wide shared DNA, not an assay property.
+- **The sequencing summary is optional.** Without one, pycoQC is skipped for that
+  run, which makes archived reads (e.g. from ENA) usable.
+- **Tool versions:**
+
+  | Tool | Before | Now |
+  |---|---|---|
+  | Clair3 | 1.0.10 | 2.0.6 (PyTorch models: `pileup.pt`, `full_alignment.pt`) |
+  | minimap2 | 2.24 | 2.31 |
+  | samtools | 1.15.1 | 1.25 |
+  | bedtools | 2.29.2 | 2.31.1 |
+  | htslib (was tabix) | 1.11 | 1.25 |
+  | NanoPlot | 1.38.0 | 1.48.0 |
+  | medaka | 1.4.4 | 1.11.3 |
+  | FreeBayes | 1.3.5 | 1.3.10 |
+  | R | 4.4.1 | 4.5.3 |
+  | Python | 3.10 | 3.14.10 |
+
+  pycoQC stays at 2.5.2, its last release.
+- **Clair3 model check:** it reads the PyTorch files now that every profile runs
+  Clair3 2.x. A second model, `r1041_e82_400bps_sup_g615`, is documented for
+  Guppy 6.x SUP data.
+
+### Known issues found on this branch
+
+- **Fixed on `fix/read-count-genotyping` (above):** mixed infections reported as
+  the reference allele when Clair3 writes no record or a RefCall at a mixed site
+  (19 of 374 cells on the published data; `--haploid_precise` is not the cause),
+  and the per-sample genotype table coding non-reference rather than resistant
+  (dhps A437G: "1" means wild type, because 3D7 carries 437G; the frequency
+  tables were correct).
+- **Still open: the artefact rule.** It was built on a constant ~65%/35% mixture
+  seen across mosquito samples. The reanalysis traced that mixture to a shared
+  contaminant on the flowcell, not to an assay property. The rule no longer
+  masks panel cells, but it and `docs/CALLABILITY.md` are still to be rewritten
+  around a run-level background/contamination check, which does not exist yet.
+- **Not yet re-checked: the positive control's genuine k13 C580Y.** The earlier
+  reanalysis found it masked by the artefact rule. k13 discovery still reads
+  Clair3 records (confident hom-alt only), so whether C580Y now survives has not
+  been confirmed.
+
+## Earlier changes on `main` (before `refactor/drag1-assay`)
+
+The two sections below describe the publication-figure work (stage 18) and the
+metadata-integration work as they were on `main`; both were removed from the
+pipeline afterwards (see "Removed" above).
+
+### Roadmap-driven publication figures
 
 - Replaced the exploratory eight-figure suite with five manuscript figures that follow the project visualization roadmap: geographic haplotype surveillance, multigenic UpSet intersections, ecological resistance abacus, vector/feeding complexity, and adjusted effect-size forest plots.
 - Added `--plot_metadata` for `samplesheet_clean_metadata.csv`, kept separate from the run/barcode workbook required by upstream genotyping.
 - Publication figures now consume the finalized complexity-of-infection block and export PNG, SVG, PDF and figure-source CSV files.
 
-## Unreleased
+### Publication-figure consolidation (superseded)
 
-### Added
+#### Added
 
 - Consolidated the three overlapping publication-figure programs into
   `bin/07_build_publication_figures.py` and added the terminal

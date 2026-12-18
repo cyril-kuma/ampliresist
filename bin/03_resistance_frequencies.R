@@ -575,17 +575,17 @@ dr_freq_table
 # "locus-level denominators among successfully genotyped specimens".
 # PER-SNP callable denominator (was: one proxy SNP per gene).
 #
-# The gene-level proxy is unsafe now that systematic-artefact codons are masked to
-# NA. MDR1's proxy was mdr1_551_AT = Y184F, which IS the artefact: masking it would
-# have driven the whole MDR1 denominator to zero and silently killed N86Y with it.
-# Callability is a property of the CODON (amplicon coverage AND not-an-artefact),
-# so count it per SNP.
+# A gene-level proxy is unsafe whenever one codon can be NA while its neighbours are
+# not (the MDR1 proxy was mdr1_551_AT = Y184F; when that codon was masked as an
+# artefact it drove the whole MDR1 denominator to zero and silently killed N86Y).
+# Callability is a property of the CODON (amplicon coverage AND a call at that
+# position), so count it per SNP.
 dr_freq_table$n_callable <- vapply(
   dr_freq_table$SNP,
   function(s) if (s %in% names(geno_meta_all)) sum(!is.na(geno_meta_all[[s]])) else NA_integer_,
   integer(1))
 
-# A codon masked as a systematic artefact is NOT CALLABLE - it is not "0% mutant".
+# A codon with no callable specimen is NOT CALLABLE - it is not "0% mutant".
 dr_freq_table$callable <- ifelse(is.na(dr_freq_table$n_callable) | dr_freq_table$n_callable == 0,
                                  "not_callable", "callable")
 if (any(dr_freq_table$callable == "not_callable")) {

@@ -1,0 +1,8 @@
+# minimap2 + samtools (modules 05_samtools_faidx, 06_minimap2_index, 07_minimap2_align).
+name: minimap2_samtools
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::minimap2=2.31
+  - bioconda::samtools=1.25

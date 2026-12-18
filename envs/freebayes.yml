@@ -1,0 +1,7 @@
+# FreeBayes caller (module 09d). VCF output only; the drug-resistance analysis needs Clair3.
+name: freebayes
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::freebayes=1.3.10

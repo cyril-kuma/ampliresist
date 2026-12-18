@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/waccbip/nano-rave-drag1/master/nextflow_schema.json",
-    "title": "nano-rave-drag1 pipeline parameters",
+    "$id": "https://raw.githubusercontent.com/cyril-kuma/ampliresist/main/nextflow_schema.json",
+    "title": "ampliresist pipeline parameters",
     "description": "ONT amplicon variant calling and P. falciparum drug-resistance genotyping",
     "type": "object",
     "defs": {
@@ -20,8 +20,8 @@
                     "exists": true,
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Run samplesheet CSV with columns: run_name,sequencing_dir,sequencing_summary",
-                    "help_text": "One row per ONT sequencing run; any number of runs may be given. 'sequencing_dir' is the flowcell output directory containing fastq_pass/. Generate with bin/make_run_samplesheet.sh. 'run_name' must match ont_multiplex_group in the sample-sheet workbook."
+                    "description": "Run samplesheet CSV with columns: run_name,sequencing_dir,sequencing_summary (the summary may be left empty)",
+                    "help_text": "One row per ONT sequencing run; any number of runs may be given. 'sequencing_dir' is the flowcell output directory containing fastq_pass/barcode*/. 'sequencing_summary' is used only for run-level QC (pycoQC); leave it empty when there is none (e.g. reads downloaded from ENA), and pycoQC is skipped for that run. Generate with bin/make_run_samplesheet.sh. 'run_name' must match ont_multiplex_group in the sample-sheet workbook."
                 },
                 "reference_manifest": {
                     "type": "string",
@@ -60,7 +60,6 @@
                     "default": "clair3",
                     "enum": [
                         "clair3",
-                        "medaka",
                         "medaka_haploid",
                         "freebayes"
                     ],
@@ -70,14 +69,19 @@
                     "type": "string",
                     "format": "directory-path",
                     "exists": true,
-                    "description": "Clair3 model directory. Required for --variant_caller clair3; must match the basecaller chemistry.",
-                    "help_text": "The pinned Clair3 image only ships R9.4.1 models. This data is R10.4.1, so the bundled r1041_e82_400bps_sup_v430 model is used by default."
+                    "description": "Clair3 model directory. Required for --variant_caller clair3; must match the basecaller chemistry and hold the PyTorch files pileup.pt and full_alignment.pt (Clair3 2.x).",
+                    "help_text": "The default is r1041_e82_400bps_sup_v430 (R10.4.1, Dorado v4.3.0 SUP). For Guppy 6.x SUP R10.4.1 data use r1041_e82_400bps_sup_g615. See assets/references/clair3_models/PROVENANCE.md for sources and checksums."
                 },
                 "clair3_args": {
                     "type": "string",
                     "default": "--no_phasing_for_fa --include_all_ctgs --haploid_precise",
                     "description": "Extra Clair3 arguments.",
                     "help_text": "--no_phasing_for_fa and --include_all_ctgs are required or Clair3 emits no genotypes on small Pf amplicons (its phasing/contig filters assume human chromosomes). --haploid_precise because P. falciparum is haploid."
+                },
+                "medaka_model": {
+                    "type": "string",
+                    "description": "medaka variant model (a model name, or a path to a model file). Required for --variant_caller medaka_haploid; must match the basecaller chemistry.",
+                    "help_text": "Passed to medaka_haploid_variant as -m. There is no default on purpose: medaka's built-in default is one specific chemistry (in 1.11.3, r1041_e82_400bps_sup_variant_v4.3.0) and silently miscalls other data. Use the *_variant_* model for your basecaller, e.g. r1041_e82_400bps_sup_variant_v4.3.0 for Dorado v4.3.0 SUP or r1041_e82_400bps_sup_variant_g615 for Guppy 6.x SUP. A path keeps the run offline; a name not bundled with medaka is downloaded at run time."
                 }
             }
         },
@@ -96,18 +100,6 @@
                     "exists": true,
                     "description": "Sample metadata workbook (.xlsx). Its ont_multiplex_group column must contain the run_name values used in --input."
                 },
-                "plot_metadata": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "description": "Clean specimen-level ecological metadata CSV used only by the publication-figure module."
-                },
-                "plot_geo_dir": {
-                    "type": "string",
-                    "format": "directory-path",
-                    "exists": true,
-                    "description": "Directory containing ghana_ADM0.geojson and ghana_ADM1.geojson for the surveillance map."
-                },
                 "resources": {
                     "type": "string",
                     "format": "directory-path",
@@ -121,10 +113,18 @@
                 },
                 "min_cov": {
                     "type": "integer",
-                    "default": 10,
+                    "default": 50,
                     "minimum": 1,
                     "description": "Amplicon median coverage AND per-SNP depth threshold",
-                    "help_text": "Was 50x during the retired feasibility phase, which left dhfr callable in only 27.7% of samples."
+                    "help_text": "50x is the primary threshold (Girgis et al. 2023; Runtuwene et al. 2018). 10x, via -profile sensitivity_10x, is the secondary sensitivity analysis: it recovers more dhfr calls at the cost of confidence."
+                },
+                "mixed_min_frac": {
+                    "type": "number",
+                    "default": 0.1,
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "Flag a panel call as mixed when the second most common base has at least this fraction of reads",
+                    "help_text": "Panel markers are called from read counts: the majority allele is the call, and this sets when the call is also flagged mixed. It does not change the majority call or the frequencies."
                 },
                 "analysis_date": {
                     "type": "string",
@@ -162,6 +162,12 @@
                     "default": true,
                     "hidden": true,
                     "description": "Validate parameters against the schema at runtime"
+                },
+                "container_registry": {
+                    "type": "string",
+                    "default": "ghcr.io/cyril-kuma",
+                    "description": "Registry holding the per-tool images (<registry>/ampliresist-<tool>:<version>).",
+                    "help_text": "Change it to use a mirror or a local registry, e.g. on an HPC without internet access. The images are built from envs/*.yml by containers/build_images.sh."
                 }
             }
         }

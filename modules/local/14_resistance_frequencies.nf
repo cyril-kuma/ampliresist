@@ -7,7 +7,8 @@
 process RESISTANCE_FREQUENCIES {
     tag "${params.cohort_name}"
     label 'process_low'
-    container "drag1-downstream:1.0"
+    container "${params.container_registry}/ampliresist-r-analysis:4.5.3"
+    conda "${moduleDir}/../../envs/r_analysis.yml"
 
     input:
     path coverage_qc

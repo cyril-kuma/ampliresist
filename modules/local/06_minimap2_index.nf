@@ -3,7 +3,8 @@
 process MINIMAP2_INDEX {
     tag "${meta.id}"
     label 'process_low'
-    container "quay.io/biocontainers/minimap2:2.24--h7132678_1"
+    container "${params.container_registry}/ampliresist-minimap2-samtools:2.31-1.25"
+    conda "${moduleDir}/../../envs/minimap2_samtools.yml"
 
     input:
     tuple val(meta), path(fasta), path(fai)

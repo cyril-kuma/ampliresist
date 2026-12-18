@@ -3,7 +3,8 @@
 process NANOPLOT {
     tag "${meta.id}"
     label 'process_low'
-    container "quay.io/biocontainers/nanoplot:1.38.0--pyhdfd78af_0"
+    container "${params.container_registry}/ampliresist-nanoplot:1.48.0"
+    conda "${moduleDir}/../../envs/nanoplot.yml"
 
     input:
     tuple val(meta), path(fastq)

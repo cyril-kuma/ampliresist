@@ -1,6 +1,7 @@
 //
 // 05 — Drug-resistance analysis, run ONCE over the pooled cohort.
 //
+//   BAMs ───────> 12b base counts ──┐
 //   bedGraphs ──> 12 amplicon coverage ──┬──> 14 frequencies ──> 15 summary tables
 //                                        │
 //   VCFs ───────> 13 genotype calls ─────┴──> 17 complexity of infection
@@ -23,22 +24,21 @@
 //
 
 include { AMPLICON_COVERAGE      } from '../../modules/local/12_amplicon_coverage'
+include { PANEL_PILEUP           } from '../../modules/local/12b_panel_pileup'
 include { GENOTYPE_CALLS         } from '../../modules/local/13_genotype_calls'
 include { RESISTANCE_FREQUENCIES } from '../../modules/local/14_resistance_frequencies'
 include { SUMMARY_TABLES         } from '../../modules/local/15_summary_tables'
 include { COMPLEXITY_OF_INFECTION } from '../../modules/local/17_complexity_of_infection'
-include { PUBLICATION_PLOTS       } from '../../modules/local/18_publication_plots'
 
 workflow DRUG_RESISTANCE {
     take:
     bedgraphs     // [ bedGraph, ... ]  every run, collected
     vcfs          // [ vcf, ... ]       every run, collected
+    bams          // [ meta, bam, bai ] one per barcode x amplicon
     per_calls     // [ per_call.tsv, ... ] every run, collected
     run_names     // val: list of run ids in the cohort
     resources     // path: assets/resources
     samplesheet   // path: sample metadata .xlsx
-    plot_metadata // path: cleaned ecological metadata .csv
-    geo_dir       // path: Ghana boundary GeoJSON directory
 
     main:
     AMPLICON_COVERAGE(bedgraphs, run_names, resources, samplesheet)
@@ -47,7 +47,12 @@ workflow DRUG_RESISTANCE {
     // whether the amplicon was callable in that specimen. Without it, a
     // low-coverage specimen with no variant record is indistinguishable from a
     // wild-type one, and gets reported as wild type.
-    GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, run_names, resources, samplesheet)
+    // 12b: base counts per BAM. Stage 13 genotypes the panel markers from these,
+    // so a mixed infection is called from its reads, not from a caller's record.
+    PANEL_PILEUP(bams)
+
+    GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, PANEL_PILEUP.out.counts.collect(),
+                   run_names, resources, samplesheet)
 
     RESISTANCE_FREQUENCIES(
         AMPLICON_COVERAGE.out.block,
@@ -67,21 +72,11 @@ workflow DRUG_RESISTANCE {
     // polygenomic.
     COMPLEXITY_OF_INFECTION(per_calls, GENOTYPE_CALLS.out.block)
 
-    // Roadmap-driven figures integrate resistance, callability, complexity and
-    // cleaned ecological metadata, and run once per pooled cohort.
-    PUBLICATION_PLOTS(
-        SUMMARY_TABLES.out.block,
-        GENOTYPE_CALLS.out.block,
-        COMPLEXITY_OF_INFECTION.out.block,
-        plot_metadata,
-        geo_dir
-    )
-
     emit:
     coverage_qc    = AMPLICON_COVERAGE.out.block
     genotype_calls = GENOTYPE_CALLS.out.block
     frequencies    = RESISTANCE_FREQUENCIES.out.block
     summary        = SUMMARY_TABLES.out.block
     complexity     = COMPLEXITY_OF_INFECTION.out.block
-    plots          = PUBLICATION_PLOTS.out.plots
+    versions       = PANEL_PILEUP.out.versions.first()
 }

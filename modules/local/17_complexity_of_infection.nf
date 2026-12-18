@@ -12,7 +12,8 @@
 process COMPLEXITY_OF_INFECTION {
     tag "${params.cohort_name}"
     label 'process_low'
-    container "drag1-downstream:1.0"
+    container "${params.container_registry}/ampliresist-r-analysis:4.5.3"
+    conda "${moduleDir}/../../envs/r_analysis.yml"
 
     input:
     path per_calls        // per_call.tsv, one per run, collected

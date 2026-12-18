@@ -7,7 +7,8 @@
 process NORMALISE_FASTA {
     tag "${meta.id}"
     label 'process_single'
-    container "quay.io/biocontainers/biopython:1.78"
+    container "${params.container_registry}/ampliresist-python:3.14.10"
+    conda "${moduleDir}/../../envs/python.yml"
 
     input:
     tuple val(meta), path(fasta)

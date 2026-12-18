@@ -1,0 +1,58 @@
+%% ampliresist workflow, step level (modules/local/NN_*.nf). Style follows nano-rave's
+%% workflow diagram: yellow = input, blue = process, green = output.
+%% Checked against `nextflow run . -preview -with-dag` (2026-12-09).
+%% Render: docker run --rm -u $(id -u):$(id -g) -v "$PWD/docs":/data minlag/mermaid-cli:11.4.2 -i /data/workflow.mmd -o /data/workflow.png -w 1400 -b white
+flowchart TD
+    accTitle: ampliresist workflow
+    accDescr: Steps 1 to 17 (with 12b) from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
+
+    runs[runs.csv<br/>fastq_pass/barcode* + optional summary]:::input
+    refs[reference manifest<br/>7 amplicons]:::input
+    sheet[sample sheet .xlsx<br/>+ assets/resources]:::input
+    model[Clair3 model<br/>or medaka model]:::input
+
+    runs --> S01[01 SORT_FASTQS<br/>merge per barcode, drop small barcodes]:::proc
+    runs -. summary given .-> S03[03 PYCOQC]:::proc
+    S01 --> S02[02 NANOPLOT]:::proc
+    S02 --> qc[(01_qc)]:::out
+    S03 --> qc
+
+    refs --> S04[04 NORMALISE_FASTA]:::proc --> S05[05 SAMTOOLS_FAIDX]:::proc --> S06[06 MINIMAP2_INDEX]:::proc
+
+    S01 --> S07[07 MINIMAP2_ALIGN<br/>each barcode x each amplicon]:::proc
+    S06 --> S07
+    S07 --> S08[08 BEDTOOLS_GENOMECOV]:::proc --> cov[(02_coverage<br/>bedGraph)]:::out
+
+    S07 --> S09a[09a CLAIR3<br/>default]:::proc
+    S01 --> S09c[09c MEDAKA_HAPLOID]:::proc
+    S06 --> S09c
+    S07 --> S09d[09d FREEBAYES]:::proc
+    model --> S09a
+    model --> S09c
+    S09a --> S10[10 BGZIP_TABIX]:::proc
+    S09c --> S10
+    S09d --> S10
+    S10 --> S11[11 GUNZIP_VCF]:::proc --> S11b[11b PER_CALL_TABLE]:::proc
+    S10 --> vcf[(03_variants<br/>VCF)]:::out
+
+    subgraph DR ["Drug resistance, pooled"]
+        S12b[12b PANEL_PILEUP<br/>base counts per BAM]:::proc --> S13
+        S12[12 AMPLICON_COVERAGE]:::proc --> S13[13 GENOTYPE_CALLS<br/>panel calls from read counts]:::proc --> S14[14 RESISTANCE_FREQUENCIES]:::proc --> S15[15 SUMMARY_TABLES]:::proc
+        S13 --> S17[17 COMPLEXITY_OF_INFECTION]:::proc
+        S12 --> S14
+        S12 --> S15
+        S13 --> S15
+    end
+    S08 --> S12
+    S11 --> S13
+    S07 --> S12b
+    S11b --> S17
+    sheet --> S12
+    sheet --> S13
+    S15 --> res[(04_resistance)]:::out
+    S17 --> res
+    res -.->|versions from every step| S16[16 DUMP_VERSIONS]:::proc --> info[(pipeline_info)]:::out
+
+    classDef input fill:#FFD966,stroke:#7F6000,color:#000
+    classDef proc fill:#3C78D8,stroke:#1C4587,color:#fff
+    classDef out fill:#6AA84F,stroke:#274E13,color:#fff

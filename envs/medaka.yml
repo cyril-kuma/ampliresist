@@ -1,0 +1,9 @@
+# medaka_haploid caller (module 09c). VCF output only; the drug-resistance analysis needs Clair3.
+# Pinned to the last 1.x release: medaka 2.x removed medaka_haploid_variant. 1.11.3 is built for linux-64 only (emulated on Apple silicon).
+name: medaka
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::medaka=1.11.3
+  - conda-forge::setuptools=75.8.0   # medaka 1.x imports pkg_resources, removed in setuptools 81
