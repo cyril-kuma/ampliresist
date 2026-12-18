@@ -25,8 +25,9 @@
 - **One control-ID list**, `assets/resources/control_ids.txt`, read by the R stages
   (`bin/_controls.R`) and `tests/validate_cohort.py`; they had disagreed (stage 14
   knew HB3/Dd2, `_setup.R` did not). Ids are whitespace-trimmed, so `"PC "` is `PC`.
-- **`tests/validate_cohort.py` accepts the `PC` positive control** (also with a
-  trailing space) and checks that it calls k13 C580Y, as it did only for `KH2`.
+- **`tests/validate_cohort.py` accepts the `PC` control** (also with a trailing
+  space), reading the same control list as the R stages. The k13 C580Y check
+  stays on `KH2` only: the identity of `PC` is not yet confirmed by the lab.
 - **Three wrong marker names in `DR_variant_info_v2.xlsx`:** `dhps_1307_CG` is
   `DHPS_S436C` (TGT is Cys, not Gly); `crt_225_TA` alone is `CRT_N75K`
   (AAT→AAA; N75E needs 223 A>G and 225 T>A); `crt_214`/`crt_215` had their
