@@ -15,6 +15,7 @@ process SORT_FASTQS {
 
     output:
     tuple val(run_name), path("*.fastq.gz"), emit: fastqs
+    path "${run_name}.fingerprint",          emit: fingerprint
     path "versions.yml",                     emit: versions
 
     script:
@@ -70,6 +71,10 @@ process SORT_FASTQS {
     fi
     echo "Merged \${#produced[@]} barcodes for run ${run_name}"
 
+    # Fingerprint the run's reads so VERIFY_RUNS_DISTINCT can detect the same
+    # flowcell being supplied twice.
+    run_fingerprint.sh "\${produced[@]}" > "${run_name}.fingerprint"
+
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         bash: \$(bash --version | head -n1 | sed 's/^.*version //; s/ .*//')
@@ -79,6 +84,7 @@ process SORT_FASTQS {
     stub:
     """
     touch ${run_name}_barcode01.fastq.gz
+    echo "${run_name}" | md5sum | cut -d' ' -f1 > ${run_name}.fingerprint
     touch versions.yml
     """
 }

@@ -10,7 +10,7 @@
 # / SUMMARY_TABLES processes):
 #
 #   NANORAVE_RUN_NAME         run id; must equal ont_multiplex_group in the sheet
-#   NANORAVE_ANALYSIS_DATE    stamp used in output filenames (YYYYMMDD)
+#   NANORAVE_ANALYSIS_DATE    stamp used in output filenames (default: undated)
 #   NANORAVE_MIN_COV          coverage / per-SNP depth threshold (default 10x)
 #   NANORAVE_INPUT_DIR        holds genome_coverage/ and variant_calling_unzip/
 #                             (stages 1-2 only)
@@ -51,7 +51,7 @@ MinION_run_name <- nr_env("NANORAVE_RUN_NAME")
 nanorave_runs <- strsplit(nr_env("NANORAVE_RUNS", MinION_run_name), "\\|")[[1]]
 nanorave_runs <- trimws(nanorave_runs[nzchar(nanorave_runs)])
 
-analysis_date   <- nr_env("NANORAVE_ANALYSIS_DATE", format(Sys.Date(), "%Y%m%d"))
+analysis_date   <- nr_env("NANORAVE_ANALYSIS_DATE", "undated")   # fixed: same default as nextflow.config
 multiplex_run   <- nr_env("NANORAVE_MULTIPLEX_SHEET", "samplesheet")
 
 # ---------------------------------------------------------------------------
@@ -140,10 +140,8 @@ if (length(missing_runs) > 0) {
 # Give every sequencing instance a unique id. The original is kept in
 # sample_base, and nr_is_control() still recognises controls by their base id.
 # ---------------------------------------------------------------------------
-NR_CONTROL_IDS <- c("Control_KH2", "control_KH2", "KH2", "PC", "NC")
-
-nr_base_sample_id <- function(x) sub("__.*$", "", as.character(x))
-nr_is_control     <- function(x) nr_base_sample_id(x) %in% NR_CONTROL_IDS
+source(file.path(NR_BIN, "_controls.R"))
+NR_CONTROL_IDS <- nr_read_control_ids(file.path(resource_dir, "control_ids.txt"))
 
 meta$sample_base <- meta$sample_id
 dup_ids <- names(which(table(meta$sample_id) > 1))

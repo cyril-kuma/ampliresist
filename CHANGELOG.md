@@ -14,6 +14,27 @@
   `aa_mut_name`, `ref_is_mutant`) on `*_genotype_calls_samplecols.csv`, plus a
   long table `*_panel_read_calls.csv` with the reads behind every call.
 
+### Fixed (review leftovers)
+
+- **`analysis_date` has a fixed default (`undated`)**, not today's date. A moving
+  default changed the inputs of stages 12–15 every day, so `-resume` on a later day
+  re-ran them. Pass `--analysis_date YYYYMMDD` to stamp a deliverable.
+- **Same flowcell twice aborts again** (`VERIFY_RUNS_DISTINCT`, restored with its
+  read-ID fingerprint in `SORT_FASTQS`); the logic lives in `bin/run_fingerprint.sh`
+  and `bin/verify_runs_distinct.sh` and is unit-tested. No override flag.
+- **One control-ID list**, `assets/resources/control_ids.txt`, read by the R stages
+  (`bin/_controls.R`) and `tests/validate_cohort.py`; they had disagreed (stage 14
+  knew HB3/Dd2, `_setup.R` did not). Ids are whitespace-trimmed, so `"PC "` is `PC`.
+- **`tests/validate_cohort.py` accepts the `PC` positive control** (also with a
+  trailing space) and checks that it calls k13 C580Y, as it did only for `KH2`.
+- **Three wrong marker names in `DR_variant_info_v2.xlsx`:** `dhps_1307_CG` is
+  `DHPS_S436C` (TGT is Cys, not Gly); `crt_225_TA` alone is `CRT_N75K`
+  (AAT→AAA; N75E needs 223 A>G and 225 T>A); `crt_214`/`crt_215` had their
+  `chrom_pos` swapped (display column). `tests/test_marker_table.R` now checks every row.
+- **README states the container-image situation**: the `ghcr.io/cyril-kuma/ampliresist-*`
+  images are not anonymously pullable, so users must build them
+  (`containers/build_images.sh`), use their own registry, or use `-profile conda`.
+
 ### Fixed (continued)
 
 - **No majority allele is NA, not wild type.** A panel cell is genotype 0 only when
