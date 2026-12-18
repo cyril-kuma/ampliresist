@@ -81,7 +81,8 @@ summary tables (15) and conservative complexity-of-infection classifications (17
 
 **Panel markers are genotyped from read counts**, not from variant-caller records:
 the majority allele at the position is the call, a call is flagged *mixed* when
-the second base has at least `--mixed_min_frac` of the reads, and a cell below
+the second base has at least `--mixed_min_frac` of the reads (the default rule; an
+optional strand-resolved rule is described under [Mixed calls](#mixed-calls)), and a cell below
 `--min_cov` (or whose amplicon is below it) is NA, never wild type. A position
 where neither REF nor ALT holds at least half of the reads is also NA
 (`no majority allele`), so a third base or noise can never read as wild type.
@@ -177,6 +178,48 @@ The resistance analysis needs the **full amplicon panel** (crt, dhfr, dhps, mdr1
 k13, csp, msp1). A cut-down `--reference_manifest` is fine for variant calling
 only (`--drug_resistance false`).
 
+## Mixed calls
+
+The **majority call** (ALT reads / A+C+G+T at least 0.5 means non-reference) is the
+same under both rules and never depends on the mixed flag; the flag only labels a
+call `mixed, resistant majority` / `mixed, sensitive majority`. It reaches
+`*_panel_read_calls.csv` only; the frequency tables use the majority call.
+
+| `--mixed_rule` | Status | A cell is mixed when |
+|---|---|---|
+| `pooled` | **default**, unchanged: existing runs reproduce byte-for-byte with no option set | the second most common base, summed over both strands, is at least `--mixed_min_frac` (10%) of the reads |
+| `strand` | optional, **not validated on lab mixtures** | the minor allele is at least 5% of reads on **each** strand (f_min = the smaller per-strand fraction), with at least 20 minor reads, and f_min exceeds the run's own background at that site by at least max(3 percentage points, 1x the background) |
+
+Under `strand`, the background is the leave-one-out median f_min over the other
+samples of the same run with the same position and majority base, and needs at
+least 8 of them (otherwise 0.3% is used and `bg_note` says `no run background`).
+The flag is three-state: `TRUE`, `FALSE`, or `NA` (not assessable) when the position
+has fewer than 400 reads or fewer than 50 on either strand; the majority call is
+still reported, `call` says `..., mixed not assessable`, and `mixed_detect_limit`
+gives `max(5%, 20 / depth)`. The thresholds are fixed in `bin/_panel_calls.R`, not
+pipeline parameters. The statistics are per sample x position, so sibling markers
+(S108N/S108T, A613T/S, codon 436) share them. Extra columns on the read-call table:
+`minor_base`, `minor_label` (this marker's resistant or sensitive allele, or a
+non-panel base), `minor_reads`, `minor_fwd`, `minor_rev`, `depth_fwd`, `depth_rev`,
+`f_fwd`, `f_rev`, `f_min`, `bg_f_min`, `bg_note`, `assessable`,
+`mixed_detect_limit`, and `ambiguous_majority` (ALT fraction 45-55%; the majority
+call is not changed).
+
+Why it exists: on the 22 published DBS (374 sample x marker cells, ONT R10.4.1) the
+10% pooled rule falsely flags reverse-strand context noise at dhfr C59R, dhps S436A
+and S436F (90-99% of the minority reads on one strand) and misses real,
+strand-balanced ~5% minors (e.g. dhps A437G 5.2%, dhfr S108N 5.8%). The rule
+changes 4 of those cells.
+
+**Evidence limits.** The `strand` thresholds were tuned **and** evaluated on the same
+22 published samples, only four cells differ between the rules, there are no lab
+mixtures with known minor-allele fractions yet, and the strand criterion rests on
+three recurrent noisy sites. That is why `pooled` stays the default until a
+lab-mixture series has been sequenced; do not read a `strand` flag as validated.
+Neither rule detects run-level contamination (a shared allele moves the majority
+call itself), neither covers kelch13 or csp (outside the read-count panel), and
+replicate PCRs, not these rules, address low-template loss of a minor allele.
+
 ## Key parameters
 
 | Parameter | Default | Notes |
@@ -188,7 +231,8 @@ only (`--drug_resistance false`).
 | `--clair3_model` | `assets/references/clair3_models/r1041_e82_400bps_sup_v430` | Must match the basecaller chemistry and hold `pileup.pt` + `full_alignment.pt` (Clair3 2.x). Use `r1041_e82_400bps_sup_g615` for Guppy 6.x SUP R10.4.1 data. |
 | `--clair3_args` | `--no_phasing_for_fa --include_all_ctgs --haploid_precise` | The first two are **required**: Clair3's phasing/contig filters assume human chromosomes and emit no genotypes on small Pf amplicons. `--haploid_precise` because *P. falciparum* is haploid. |
 | `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. |
-| `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads. The majority call and the frequencies do not depend on it. |
+| `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads (`--mixed_rule pooled` only). The majority call and the frequencies do not depend on it. |
+| `--mixed_rule` | `pooled` | `pooled` (default) is the rule above. `strand` is the optional strand-resolved, background-guarded rule; see [Mixed calls](#mixed-calls). |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
 | `--container_registry` | `ghcr.io/cyril-kuma` | Where the per-tool images live; change it for a mirror. |
 | `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
@@ -233,7 +277,9 @@ Key genotype files in `04_resistance/02_genotype_calls/`:
 
 - `*_panel_read_calls.csv`: one row per sample x panel marker, with depth, REF and
   ALT read counts, allele fractions, the majority call, the mixed flag, the call
-  with polarity applied (`resistant`) and a plain label (`call`).
+  with polarity applied (`resistant`) and a plain label (`call`). With
+  `--mixed_rule strand` it also carries the per-strand columns listed under
+  [Mixed calls](#mixed-calls).
 - `*_genotype_calls_samplecols.csv`: one row per marker, one column per sample.
   `1` means the **non-reference** allele is the majority; the `coding` column says
   whether that is resistant or, where 3D7 carries the mutant (dhps A437G),

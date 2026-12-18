@@ -33,6 +33,17 @@
 
 ### Added
 
+- **`--mixed_rule strand` (optional; default `pooled`, unchanged).** A strand-resolved,
+  background-guarded mixed flag for the read-count panel: the minor allele must be
+  >= 5% of reads on both strands (>= 20 minor reads) and exceed the run's own
+  leave-one-out background at the site by max(3 pp, 1x); the flag is
+  TRUE / FALSE / NA (not assessable below 400 reads or 50 per strand), and
+  `*_panel_read_calls.csv` gains per-strand columns. With no option set, outputs are
+  byte-for-byte those of the 10% pooled rule. **Evidence limit:** the thresholds were
+  tuned and checked on the same 22 published DBS and there are no lab mixtures yet,
+  so the default stays `pooled` until a lab-mixture series has been sequenced
+  (README, "Mixed calls"). Tests for both rules, including the named false-flag and
+  missed-minor cells, are in `tests/test_panel_calls.R`.
 - `--mixed_min_frac` (default 0.10): flags a panel call as mixed.
 - `tests/test_panel_calls.R`.
 

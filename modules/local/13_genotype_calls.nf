@@ -47,6 +47,7 @@ process GENOTYPE_CALLS {
     export NANORAVE_MIN_DP='${params.min_cov}'
     export NANORAVE_BASE_COUNTS_DIR="\$PWD/input/base_counts"
     export NANORAVE_MIXED_MIN_FRAC='${params.mixed_min_frac}'
+    export NANORAVE_MIXED_RULE='${params.mixed_rule}'
 
     02_genotype_calls.R
 
