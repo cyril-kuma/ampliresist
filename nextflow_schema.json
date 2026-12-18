@@ -128,8 +128,10 @@
                 },
                 "analysis_date": {
                     "type": "string",
+                    "default": "undated",
                     "hidden": true,
-                    "description": "Date stamp used in analysis output filenames (defaults to today)"
+                    "description": "Stamp used in analysis output filenames (fixed default, so -resume is stable across days)",
+                    "help_text": "Pass e.g. --analysis_date 20261218 to date a deliverable. It is deliberately not today's date: a default that changes daily re-runs every analysis stage on resume."
                 },
                 "cohort_name": {
                     "type": "string",
