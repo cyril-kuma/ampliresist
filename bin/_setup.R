@@ -69,10 +69,9 @@ nr_run_from_file <- function(paths) {
   sub("_barcode\\d+_.*$", "", basename(as.character(paths)))
 }
 
-# Coverage threshold. Lowered from 50x to 10x in 2026-07: the 50x bar came from
-# the retired feasibility phase (Girgis et al.), where dhfr was callable in only
-# 27.7% of samples.
-min_cov_threshold <- as.numeric(nr_env("NANORAVE_MIN_COV", "10"))
+# Coverage threshold: 50x primary (Girgis et al. 2023; Runtuwene et al. 2018); 10x
+# is the secondary sensitivity analysis. The pipeline always passes --min_cov.
+min_cov_threshold <- as.numeric(nr_env("NANORAVE_MIN_COV", "50"))
 
 # Stages 1-2 read the pipeline's alignment output; stages 3-4 only read the
 # earlier blocks, so the input dir is optional here and each stage validates what

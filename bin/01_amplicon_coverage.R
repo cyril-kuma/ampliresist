@@ -47,10 +47,10 @@ amp_pos_raw <- read.csv(amp_pos_raw_fn)
 
 ### Set coverage threshold
 # CORRECTED 2026-06: minimum median amplicon coverage required to call markers.
-# CHANGED 2026-07: 10x (was 50x). The 50x bar came from Girgis et al. (2023) and
-# was used for the feasibility phase, which has now been answered; at 50x, dhfr
-# was callable in only 27.7% of samples. Override with env var NANORAVE_MIN_COV.
-min_cov_threshold <- as.numeric(Sys.getenv("NANORAVE_MIN_COV", unset = "10"))
+# 50x is the primary threshold (Girgis et al. 2023; Runtuwene et al. 2018); 10x is
+# the secondary sensitivity analysis (-profile sensitivity_10x). The pipeline always
+# passes --min_cov. Override with env var NANORAVE_MIN_COV.
+min_cov_threshold <- as.numeric(Sys.getenv("NANORAVE_MIN_COV", unset = "50"))
 
 ### Manipulations
 ## Prepare amplicon position data

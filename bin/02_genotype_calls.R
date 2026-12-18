@@ -335,15 +335,16 @@ ifelse(sum(vcf_tbl_all_varinfo$gene_check_temp)==0,
 
 ### Now filter SNPs by quality score, biallelic PASS status, and configured DP threshold
 
-# CHANGED 2026-07: per-SNP depth filter is >=10x (was 50x), matching the amplicon
-# coverage threshold in stage 1. Override with env var NANORAVE_MIN_DP.
-min_snp_dp <- as.numeric(Sys.getenv("NANORAVE_MIN_DP", unset = "10"))
+# Per-SNP depth filter, matching the amplicon coverage threshold in stage 1 (50x
+# primary, --min_cov; 10x is the secondary sensitivity analysis). The pipeline
+# always passes it. Override with env var NANORAVE_MIN_DP.
+min_snp_dp <- as.numeric(Sys.getenv("NANORAVE_MIN_DP", unset = "50"))
 vcf_tbl_all_varinfo2 <- vcf_tbl_all_varinfo %>%
   filter(Filter=="PASS" & # quality pass
            Qual >= 1 & # Quality score >=1 (NOTE: Clair3 QUAL here maxes ~27, so this is effectively no quality filter)
            nchar(Ref) < 2 & # single SNP ref
            nchar(Alt) < 2 & # single SNP alt (ie biallelic)
-           DP >= min_snp_dp) # per-SNP read depth (default 50x; was 10x)
+           DP >= min_snp_dp) # per-SNP read depth
 
 dim(vcf_tbl_all_varinfo)
 dim(vcf_tbl_all_varinfo2)
@@ -640,22 +641,7 @@ mixed_min_frac <- as.numeric(Sys.getenv("NANORAVE_MIXED_MIN_FRAC", unset = "0.10
 base_counts <- nr_read_base_counts(nr_env("NANORAVE_BASE_COUNTS_DIR",
                                           file.path(input_run_dir, "base_counts")))
 
-panel_samples <- merge(unique(base_counts$bams[, c("run", "ont_barcode")]),
-                       meta_ed[, c("ont_multiplex_group", "ont_barcode", "sample_id")],
-                       by.x = c("run", "ont_barcode"),
-                       by.y = c("ont_multiplex_group", "ont_barcode"), all.x = TRUE)
-unmatched <- is.na(panel_samples$sample_id)
-if (any(unmatched)) {
-  message("[stage2] ", sum(unmatched), " barcode(s) with reads are not in the sample sheet ",
-          "and are left out of the genotype tables.")
-}
-panel_samples <- panel_samples[!unmatched, ]
-panel_samples <- panel_samples[order(panel_samples$run, panel_samples$ont_barcode), ]
-if (anyDuplicated(panel_samples$sample_id)) {
-  stop("[stage2] sample_id appears on more than one (run, barcode): ",
-       paste(unique(panel_samples$sample_id[duplicated(panel_samples$sample_id)]), collapse = ", "),
-       ". Give each sequenced library its own sample_id.")
-}
+panel_samples <- nr_match_panel_samples(base_counts$bams, meta_ed)
 
 panel_calls <- nr_panel_calls(base_counts$counts, snp_data_v2, panel_samples,
                               min_depth = min_snp_dp, mixed_min_frac = mixed_min_frac)

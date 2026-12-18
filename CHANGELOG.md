@@ -14,6 +14,16 @@
   `aa_mut_name`, `ref_is_mutant`) on `*_genotype_calls_samplecols.csv`, plus a
   long table `*_panel_read_calls.csv` with the reads behind every call.
 
+### Fixed (continued)
+
+- **An unmatched barcode stops stage 13.** A barcode with reads but no row in the
+  sample sheet used to be dropped with a message; the run now stops and names the
+  `run/barcode` (`nr_match_panel_samples`, tested in `tests/test_panel_calls.R`).
+- **`-profile sensitivity_10x` no longer overwrites the 50x results:** it writes to
+  `results_sensitivity_10x` unless `--outdir` is given.
+- **`--min_cov` defaults agree on 50.** The schema, and the R scripts' fallback when
+  the pipeline does not pass it, said 10; `nextflow.config` and the README said 50.
+
 ### Added
 
 - `--mixed_min_frac` (default 0.10): flags a panel call as mixed.

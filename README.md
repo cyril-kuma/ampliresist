@@ -108,6 +108,8 @@ The reference amplicon FASTAs (`assets/references/`) and the marker resources
 (`assets/resources/`) **are** included — the pipeline needs them to run.
 
 `run_name` in `--input` must match `ont_multiplex_group` in the sample sheet.
+Every barcode that has reads must have a row in the sample sheet: otherwise stage 13
+stops and names the missing `run/barcode`.
 
 ## Quick start
 
@@ -139,6 +141,7 @@ in `assets/`; the Clair3 model must be downloaded once (see above).
 | `docker` | any OS with Docker | recommended on a Mac |
 | `singularity` | HPC | same images as `docker` |
 | `conda` | Linux only | one env per tool from `envs/*.yml` (exact pins); stops early on macOS, because clair3, medaka and pycoQC have no macOS builds |
+| `sensitivity_10x` | any | add to a profile above (`-profile docker,sensitivity_10x`) to rerun with `--min_cov 10`; writes to `results_sensitivity_10x` unless `--outdir` is given |
 
 Clair3 2.x (the `conda` env) needs the PyTorch model files (`pileup.pt`,
 `full_alignment.pt`) in the `--clair3_model` directory; see

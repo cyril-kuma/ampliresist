@@ -60,5 +60,20 @@ check("5% minor not mixed",       get("barcode03", "dhps_1310_GC")$mixed, FALSE)
 check("other base is not alt",    get("barcode01", "crt_227_AC")$alt_count, 0)
 check("other base not mixed at 4%", get("barcode01", "crt_227_AC")$mixed, FALSE)
 
+# --- sample sheet matching: an unmatched barcode stops the run and is named --------
+bams <- data.frame(run = c("R1", "R1", "R2"), ont_barcode = c("barcode01", "barcode02", "barcode01"))
+meta <- data.frame(ont_multiplex_group = c("R1", "R1", "R2"),
+                   ont_barcode = c("barcode01", "barcode02", "barcode01"),
+                   sample_id = c("S1", "S2", "S3"))
+ps <- nr_match_panel_samples(bams, meta)
+check("match: all barcodes paired", nrow(ps), 3L)
+check("match: sample ids",          ps$sample_id, c("S1", "S2", "S3"))
+err <- tryCatch(nr_match_panel_samples(rbind(bams, data.frame(run = "R1", ont_barcode = "barcode07")), meta),
+                error = function(e) conditionMessage(e))
+check("unmatched barcode stops",    is.character(err) && grepl("R1/barcode07", err, fixed = TRUE), TRUE)
+meta_dup <- meta; meta_dup$sample_id[2] <- "S1"
+err <- tryCatch(nr_match_panel_samples(bams, meta_dup), error = function(e) conditionMessage(e))
+check("duplicate sample_id stops",  is.character(err) && grepl("S1", err, fixed = TRUE), TRUE)
+
 if (fails > 0) { cat(fails, "check(s) failed\n"); quit(status = 1) }
 cat("all checks passed\n")

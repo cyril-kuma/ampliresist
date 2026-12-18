@@ -38,6 +38,30 @@ nr_read_base_counts <- function(dir) {
   list(bams = bams, counts = counts)
 }
 
+# Pair every (run, barcode) that has base counts with its sample_id from the sample
+# sheet. A barcode with reads but no sheet row stops the run and is named: dropping
+# it silently would leave a sequenced library out of every table. `bams` has columns
+# run and ont_barcode; `meta` has ont_multiplex_group, ont_barcode and sample_id.
+nr_match_panel_samples <- function(bams, meta) {
+  ps <- merge(unique(bams[, c("run", "ont_barcode")]),
+              meta[, c("ont_multiplex_group", "ont_barcode", "sample_id")],
+              by.x = c("run", "ont_barcode"),
+              by.y = c("ont_multiplex_group", "ont_barcode"), all.x = TRUE)
+  unmatched <- is.na(ps$sample_id)
+  if (any(unmatched)) {
+    stop("[stage2] ", sum(unmatched), " barcode(s) have reads but no row in the sample sheet: ",
+         paste(paste0(ps$run[unmatched], "/", ps$ont_barcode[unmatched]), collapse = ", "),
+         ". Add them to the sheet (or remove them from the run sheet) and rerun.")
+  }
+  ps <- ps[order(ps$run, ps$ont_barcode), ]
+  if (anyDuplicated(ps$sample_id)) {
+    stop("[stage2] sample_id appears on more than one (run, barcode): ",
+         paste(unique(ps$sample_id[duplicated(ps$sample_id)]), collapse = ", "),
+         ". Give each sequenced library its own sample_id.")
+  }
+  ps
+}
+
 nr_panel_calls <- function(counts, markers, samples, min_depth, mixed_min_frac) {
   stopifnot(all(c("snp_id", "ref_is_mutant") %in% names(markers)),
             all(c("run", "ont_barcode") %in% names(samples)))

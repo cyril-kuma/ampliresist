@@ -113,10 +113,10 @@
                 },
                 "min_cov": {
                     "type": "integer",
-                    "default": 10,
+                    "default": 50,
                     "minimum": 1,
                     "description": "Amplicon median coverage AND per-SNP depth threshold",
-                    "help_text": "Was 50x during the retired feasibility phase, which left dhfr callable in only 27.7% of samples."
+                    "help_text": "50x is the primary threshold (Girgis et al. 2023; Runtuwene et al. 2018). 10x, via -profile sensitivity_10x, is the secondary sensitivity analysis: it recovers more dhfr calls at the cost of confidence."
                 },
                 "mixed_min_frac": {
                     "type": "number",
