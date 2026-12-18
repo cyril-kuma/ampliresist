@@ -638,13 +638,15 @@ write.csv(snp_data_v2 %>% select(snp_id, aa_mut_name, aa_ref, aa_alt,
 # below and stage 14's polarity correction both rely on it.
 # ---------------------------------------------------------------------------
 mixed_min_frac <- as.numeric(Sys.getenv("NANORAVE_MIXED_MIN_FRAC", unset = "0.10"))
+mixed_rule     <- Sys.getenv("NANORAVE_MIXED_RULE", unset = "pooled")  # "pooled" (default) or "strand"
 base_counts <- nr_read_base_counts(nr_env("NANORAVE_BASE_COUNTS_DIR",
                                           file.path(input_run_dir, "base_counts")))
 
 panel_samples <- nr_match_panel_samples(base_counts$bams, meta_ed)
 
 panel_calls <- nr_panel_calls(base_counts$counts, snp_data_v2, panel_samples,
-                              min_depth = min_snp_dp, mixed_min_frac = mixed_min_frac)
+                              min_depth = min_snp_dp, mixed_min_frac = mixed_min_frac,
+                              mixed_rule = mixed_rule)
 panel_calls <- merge(panel_samples, panel_calls, by = c("run", "ont_barcode"))
 
 ## Mask (specimen, gene) cells whose amplicon never reached the coverage threshold.
@@ -674,6 +676,13 @@ panel_calls <- panel_calls %>%
          resistant   = ifelse(amplicon_ok, resistant, NA_integer_),
          call        = ifelse(amplicon_ok, call, "not callable")) %>%
   arrange(run, ont_barcode, snp_id)
+# The strand rule's columns follow the same masking; the run background behind them was
+# computed on the unmasked table inside nr_panel_calls().
+for (cl in intersect(c("minor_base", "minor_label", "minor_reads", "minor_fwd", "minor_rev",
+                       "depth_fwd", "depth_rev", "f_fwd", "f_rev", "f_min", "bg_f_min", "bg_note",
+                       "assessable", "mixed_detect_limit", "ambiguous_majority"), names(panel_calls))) {
+  panel_calls[[cl]][!panel_calls$amplicon_ok] <- NA
+}
 message("[stage2] panel calls: ", nrow(panel_calls), " sample x marker cells; ",
         paste(names(table(panel_calls$call)), table(panel_calls$call), sep = "=", collapse = "  "),
         "; ", sum(panel_calls$masked), " masked for amplicon coverage below ",
