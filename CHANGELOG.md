@@ -96,30 +96,39 @@ reports for the numbers.
   Clair3 2.x. A second model, `r1041_e82_400bps_sup_g615`, is documented for
   Guppy 6.x SUP data.
 
-### Known issues (fixed on a later branch)
+### Known issues found on this branch
 
-- **Mixed infections are reported as the reference allele** when Clair3 writes no
-  record or a RefCall at a mixed site (19 of 374 cells on the published data).
-  `--haploid_precise` is not the cause. Planned fix: genotype panel markers from
-  read counts.
-- **The per-sample genotype table codes non-reference, not resistant.** For dhps
-  A437G, "1" means wild type, because 3D7 carries 437G; the frequency tables are
-  correct.
-- **The artefact rule** was built on a constant ~65%/35% mixture seen across
-  mosquito samples. The reanalysis traced that mixture to a shared contaminant
-  on the flowcell, not to an assay property. `docs/CALLABILITY.md` and the comment
-  in `02_genotype_calls.R` need correcting.
-- **The positive control's genuine k13 C580Y is masked** by the artefact rule.
+- **Fixed on `fix/read-count-genotyping` (above):** mixed infections reported as
+  the reference allele when Clair3 writes no record or a RefCall at a mixed site
+  (19 of 374 cells on the published data; `--haploid_precise` is not the cause),
+  and the per-sample genotype table coding non-reference rather than resistant
+  (dhps A437G: "1" means wild type, because 3D7 carries 437G; the frequency
+  tables were correct).
+- **Still open: the artefact rule.** It was built on a constant ~65%/35% mixture
+  seen across mosquito samples. The reanalysis traced that mixture to a shared
+  contaminant on the flowcell, not to an assay property. The rule no longer
+  masks panel cells, but it and `docs/CALLABILITY.md` are still to be rewritten
+  around a run-level background/contamination check, which does not exist yet.
+- **Not yet re-checked: the positive control's genuine k13 C580Y.** The earlier
+  reanalysis found it masked by the artefact rule. k13 discovery still reads
+  Clair3 records (confident hom-alt only), so whether C580Y now survives has not
+  been confirmed.
 
-## Roadmap-driven publication figures
+## Earlier changes on `main` (before `refactor/drag1-assay`)
+
+The two sections below describe the publication-figure work (stage 18) and the
+metadata-integration work as they were on `main`; both were removed from the
+pipeline afterwards (see "Removed" above).
+
+### Roadmap-driven publication figures
 
 - Replaced the exploratory eight-figure suite with five manuscript figures that follow the project visualization roadmap: geographic haplotype surveillance, multigenic UpSet intersections, ecological resistance abacus, vector/feeding complexity, and adjusted effect-size forest plots.
 - Added `--plot_metadata` for `samplesheet_clean_metadata.csv`, kept separate from the run/barcode workbook required by upstream genotyping.
 - Publication figures now consume the finalized complexity-of-infection block and export PNG, SVG, PDF and figure-source CSV files.
 
-## Unreleased
+### Publication-figure consolidation (superseded)
 
-### Added
+#### Added
 
 - Consolidated the three overlapping publication-figure programs into
   `bin/07_build_publication_figures.py` and added the terminal

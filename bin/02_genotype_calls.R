@@ -1071,20 +1071,13 @@ snp_calls_t2 %>% filter(dhfr_haplotype=="Other")
 # WT = SAKAA; 3D7 = SGKAA
 #
 # ---------------------------------------------------------------------------
-# dhps codon 581 (dhps_1742_CG) is ARTEFACT-MASKED (NA) for the marker-prevalence
-# table, because the position carries a systematic ~0.53-AF heterozygous miscall.
-# But the 5-codon dhps haplotype NEEDS a value at 581, and leaving it NA would
-# turn EVERY dhps haplotype into NA.
-#
-# Judgement call, stated explicitly: for HAPLOTYPE construction only, codon 581 is
-# taken as REFERENCE (581A). Justification - Girgis 2023 reports A581G at 2.0% in
-# Ghana and Amenga-Etego reports it as rare, so a genuine 581G in ~48% of specimens
-# is not credible; the ALT signal is the artefact. Reference is the best estimate.
-#
-# The two outputs therefore say different, and both honest, things:
-#   * haplotype table   -> SGKAA (581 assumed reference; flagged below)
-#   * prevalence table  -> A581G = NOT CALLABLE (we cannot CONFIDENTLY RULE OUT
-#                          low-frequency 581G at a corrupted position)
+# dhps codon 581 (dhps_1742_CG), like every other panel marker, is genotyped from
+# read counts (see "PANEL GENOTYPES FROM READ COUNTS" above) and the artefact rule
+# no longer masks it. The haplotype below therefore uses the observed 581 call.
+# A specimen with no call at any of the five codons (below the depth threshold)
+# gets NA for that codon and so an NA haplotype; nothing is assumed to be reference.
+# (Before the read-count change this codon was masked and taken as 581A for
+# haplotype construction only; that substitution is gone.)
 # ---------------------------------------------------------------------------
 snp_calls_t2 <- within(snp_calls_t2, {
   dhps_haplotype <-

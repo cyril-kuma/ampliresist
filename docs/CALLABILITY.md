@@ -11,8 +11,11 @@
 > What still holds: those calls must not be reported as sample genotypes. What
 > changes: the problem is run contamination, which a run-level background check
 > against the negative control should catch, not a fixed list of masked positions.
-> This document and the `frac_het` rule in `bin/02_genotype_calls.R` will be
-> rewritten together when panel genotyping moves to read counts.
+> Panel genotyping now reads base counts (stage 12b) and the `frac_het` artefact
+> rule no longer masks panel cells (it still writes the artefact catalogue used by
+> stage 17). This document and that rule are still to be rewritten together, with a
+> run-level background/contamination check in their place; until then, treat the
+> text below as the record of the original reasoning, not as current behaviour.
 
 `mdr1 Y184F`, `k13 C580Y`, `dhps K540N`, and `dhps A581G` are reported as
 **NOT CALLABLE** rather than as frequencies. This document is the evidence for
