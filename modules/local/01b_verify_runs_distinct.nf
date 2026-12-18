@@ -13,6 +13,8 @@
 
 process VERIFY_RUNS_DISTINCT {
     label 'process_single'
+    container "${params.container_registry}/ampliresist-python:3.14.10"
+    conda "${moduleDir}/../../envs/python.yml"
 
     input:
     path fingerprints

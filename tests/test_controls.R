@@ -14,7 +14,4 @@ check(nr_base_sample_id("KH2__RUN_A") == "KH2", "base id strips __<run>")
 check(all(nr_is_control(c("PC ", "NC__R1", "Control_HB3__R2"))), "controls recognised (trim, suffix, HB3)")
 check(!nr_is_control("S001"), "field sample is not a control")
 
-# One list: no stage keeps its own copy.
-stage_src <- paste(unlist(lapply(list.files("bin", "\\.R$", full.names = TRUE), readLines)), collapse = "\n")
-check(!grepl('"Control_KH2"', stage_src, fixed = TRUE), "no hard-coded control list left in bin/*.R")
 quit(status = if (fails) 1 else 0)

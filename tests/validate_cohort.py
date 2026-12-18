@@ -32,9 +32,8 @@ def load_control_ids(path=CONTROL_FILE):
 
 
 CONTROL_IDS = load_control_ids()
-# Positive controls that must call k13 C580Y. The BmPfDRAG1 positive control is
-# named "PC" (taken to be KH2 - identity still to be confirmed by the lab).
-POSITIVE_CONTROL_IDS = {"KH2", "Control_KH2", "control_KH2", "PC"}
+# "PC" is accepted as a control (it is in control_ids.txt), but its identity is
+# still to be confirmed by the lab, so nothing here asserts what it genotypes as.
 GENES = {"crt", "dhfr", "dhps", "mdr1", "k13", "csp", "msp1"}
 
 fails = []
@@ -67,9 +66,9 @@ def is_control(sample_id):
     return base_id(sample_id) in CONTROL_IDS
 
 
-def positive_controls(sample_ids):
-    """Distinct base ids of the positive controls present, e.g. {'PC'}."""
-    return {base_id(s) for s in sample_ids} & POSITIVE_CONTROL_IDS
+def kh2_controls(sample_ids):
+    """Distinct base ids of the KH2 (k13 C580Y) controls present."""
+    return {b for b in map(base_id, sample_ids) if b in CONTROL_IDS and "KH2" in b}
 
 
 def expected_cohort(samplesheet, runs_csv, sheet):
@@ -173,13 +172,13 @@ def main():
     for s in sorted(ctrl_hits)[:6]:
         print(f"    control {s}")
 
-    # The ART-R positive control (KH2, or "PC" in BmPfDRAG1) MUST call C580Y.
-    pos = positive_controls(s for _, s in members)
+    # The KH2 control MUST call C580Y.
+    pos = kh2_controls(s for _, s in members)
     if pos:
         check(any(r["aa_mut"] == "C580Y" and base_id(r["sample_id"]) in pos for r in val),
-              f"positive control {'/'.join(sorted(pos))} calls k13 C580Y")
+              f"KH2 control {'/'.join(sorted(pos))} calls k13 C580Y")
     else:
-        print("  (no positive control in this cohort - skipping the C580Y check)")
+        print("  (no KH2 control in this cohort - skipping the C580Y check)")
 
     if field_hits:
         print(f"  {len(field_hits)} FIELD sample(s) carry a validated ART-R marker: "
