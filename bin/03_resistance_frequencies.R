@@ -197,10 +197,8 @@ unique(geno_cov_combined_v2$sample_id)
 # flowcell is disambiguated as e.g. KH2__LUC_DRAG1_IMPAVESRUN23_20250920, so an
 # exact-string match would silently stop recognising it and the controls would be
 # counted as field samples in every frequency denominator.
-control_ids <- c("Control_HB3", "Control_Dd2", "Control_KH2", "control_KH2",
-                 "control_Dd2", "KH2", "NC", "PC")
 geno_cov_combined_v2 <- within(geno_cov_combined_v2, {
-  control <- ifelse(nr_base_sample_id(sample_id) %in% control_ids, "TRUE", "FALSE")
+  control <- ifelse(nr_is_control(sample_id), "TRUE", "FALSE")
 })
 geno_cov_combined_v2 %>% count(control)
 

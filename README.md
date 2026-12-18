@@ -21,7 +21,7 @@ Yellow = input, blue = step, green = output. `docs/workflow.png` is the same dia
 ```mermaid
 flowchart TD
     accTitle: ampliresist workflow
-    accDescr: Steps 1 to 17 from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
+    accDescr: Steps 1 to 17 (with 01b) from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
 
     runs[runs.csv<br/>fastq_pass/barcode* + optional summary]:::input
     refs[reference manifest<br/>7 amplicons]:::input
@@ -30,6 +30,7 @@ flowchart TD
 
     runs --> S01[01 SORT_FASTQS<br/>merge per barcode, drop small barcodes]:::proc
     runs -. summary given .-> S03[03 PYCOQC]:::proc
+    S01 -->|run fingerprints| S01b[01b VERIFY_RUNS_DISTINCT<br/>abort if a flowcell is supplied twice]:::proc
     S01 --> S02[02 NANOPLOT]:::proc
     S02 --> qc[(01_qc)]:::out
     S03 --> qc
@@ -120,7 +121,8 @@ stops and names the missing `run/barcode`.
 # from the repository root
 nextflow run . --help                      # every parameter, grouped
 
-# 0. one-off, until the images are published: build the per-tool images locally
+# 0. one-off: build the per-tool images locally (they are NOT pullable, see
+#    "Container images" below)
 containers/build_images.sh
 
 # 1. wiring check in seconds (no data needed beyond a runs.csv)
@@ -235,10 +237,38 @@ replicate PCRs, not these rules, address low-template loss of a minor allele.
 | `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads (`--mixed_rule pooled` only). The majority call and the frequencies do not depend on it. |
 | `--mixed_rule` | `pooled` | `pooled` (default) is the rule above. `strand` is the optional strand-resolved, background-guarded rule; see [Mixed calls](#mixed-calls). |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
-| `--container_registry` | `ghcr.io/cyril-kuma` | Where the per-tool images live; change it for a mirror. |
+| `--container_registry` | `ghcr.io/cyril-kuma` | Registry prefix of the per-tool images. The default is not publicly pullable; build locally or point this at your own registry (see *Container images*). |
 | `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
 
 Parameters are validated against `nextflow_schema.json` before any work starts.
+
+## Container images
+
+The module `container` lines name `ghcr.io/cyril-kuma/ampliresist-<tool>:<version>`
+(ten images, listed under *Software versions*). **Those images are not publicly
+available, and the pipeline does not build them for you.** Checked on 2026-12-18
+against the GHCR registry API with an anonymous (no-login) request: all ten were
+refused (`DENIED`), exactly as a name that does not exist is. From outside, a
+package that was never pushed and one that is private look the same, so which of
+the two it is could not be told. Either way a fresh machine cannot pull them, and
+`-profile docker` on one fails at the first process with an image-pull error.
+
+To run the pipeline you must do one of:
+
+1. **Build the images locally** (needs Docker with `buildx`; pushes nothing):
+   `containers/build_images.sh` builds all ten from `envs/*.yml` and tags them
+   exactly as the modules expect, so `-profile docker` then uses your local copies.
+   It builds `linux/arm64,linux/amd64` (medaka and pycoQC: `linux/amd64` only) with
+   the buildx builder `desktop-linux`; set `BUILDER=<name>` to use another builder.
+   One image only: `containers/build_images.sh ghcr.io/cyril-kuma clair3`.
+2. **Use your own registry or a mirror**: build with
+   `containers/build_images.sh <registry>`, push them yourself, and run with
+   `--container_registry <registry>`. The `singularity` profile pulls from the
+   registry, so it needs this route (or images already cached) rather than local builds.
+3. **Skip containers**: `-profile conda` builds the same `envs/*.yml` (Linux only).
+
+The maintainer has not published the images; until they do, route 1 is the
+supported path.
 
 ## Software versions
 
@@ -248,7 +278,7 @@ linux/amd64, except medaka and pycoQC (amd64 only).
 
 | Tool | Version | Steps | Image |
 |---|---|---|---|
-| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 04, 11b, 16 | `ampliresist-python:3.14.10` |
+| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 01b, 04, 11b, 16 | `ampliresist-python:3.14.10` |
 | NanoPlot | 1.48.0 | 02 | `ampliresist-nanoplot:1.48.0` |
 | pycoQC | 2.5.2 | 03 | `ampliresist-pycoqc:2.5.2` |
 | minimap2, samtools | 2.31, 1.25 | 05–07, 12b | `ampliresist-minimap2-samtools:2.31-1.25` |
@@ -295,7 +325,8 @@ because each one corresponds to a failure that actually happened:
 
 | Guard | Catches |
 |---|---|
-| `_setup.R` sample-id uniqueness | controls (KH2, NC) are re-sequenced on **every** flowcell, so `sample_id` is not unique once runs are pooled. Each sequencing instance is disambiguated (`KH2__<run>`); a residual duplicate aborts. |
+| `VERIFY_RUNS_DISTINCT` | the **same flowcell supplied twice** in `--input`. Each run is fingerprinted by hashing its first 2,000 read IDs (`bin/run_fingerprint.sh`); identical fingerprints abort the run (`bin/verify_runs_distinct.sh`). Pooling a flowcell twice pseudoreplicates every sample it carries and silently invalidates the cohort frequencies. There is no override. |
+| `_setup.R` sample-id uniqueness | controls (the ids in `assets/resources/control_ids.txt`, the one control list every stage and the validator read; e.g. KH2, PC, NC) are re-sequenced on **every** flowcell, so `sample_id` is not unique once runs are pooled. Each sequencing instance is disambiguated (`KH2__<run>`); a residual duplicate aborts. |
 | stage 12 fan-out check | the coverage table having more rows than the cohort has samples — the signature of a merge fanning out on a non-unique `sample_id` (one control on 5 runs produced **5⁶ = 15,625** rows). |
 | stage 12 join check | no coverage row matching any `sample_id` — a broken join, not a result. |
 | stage 14 callability check | *every* marker reporting `n_callable = 0`. |
@@ -320,6 +351,9 @@ tests/validate_cohort.py --outdir results \
 |---|---|
 | `nextflow run . -profile docker -stub-run …` | validates the whole channel topology in seconds |
 | `nextflow run . -profile test,docker` | end-to-end run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). Spans two runs, so it exercises the pooled-cohort path and the (run, barcode) join. **The test data is study data and is not distributed**, so this only works where it exists locally. |
+| `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
+| `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
+| `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
 ## Layout
@@ -330,7 +364,7 @@ nextflow.config          params, profiles, reporting
 nextflow_schema.json     parameter validation (nf-schema)
 conf/                    base (resources) · modules (publishDir, ext.args) · test
 modules/local/           one process per file, numbered by execution order
-  01_sort_fastqs … 08_bedtools_genomecov
+  01_sort_fastqs · 01b_verify_runs_distinct … 08_bedtools_genomecov
   09a_clair3 / 09c_medaka_haploid / 09d_freebayes   (alternatives)
   10_bgzip_tabix · 11_gunzip_vcf · 11b_per_call_table
   12_amplicon_coverage … 15_summary_tables      (drug resistance)
@@ -340,8 +374,9 @@ subworkflows/local/
   04_call_variants  05_drug_resistance
 bin/                     executables, staged onto PATH inside each task
   make_run_samplesheet.sh  download_upstream_test_data.py
+  run_fingerprint.sh  verify_runs_distinct.sh
   01_amplicon_coverage.R … 04_summary_tables.R · 06_complexity_of_infection.R
-  (+ _setup.R, _pipeline_paths.R)
+  (+ _setup.R, _controls.R, _pipeline_paths.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
 envs/                    one conda env per tool (exact pins); also the image recipes
@@ -357,7 +392,7 @@ docs/                    workflow.mmd/.png, analysis policy, marker catalogue, p
   before a long run, not during one.
 - Editing `nextflow.config` also invalidates the cache; use `-c my.config` for
   one-off overrides.
-- The images are built locally with `containers/build_images.sh` until they are published.
+- The `ghcr.io/cyril-kuma/ampliresist-*` images are not pullable (see *Container images*): build them locally with `containers/build_images.sh`.
 
 ## Citations
 

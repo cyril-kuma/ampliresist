@@ -21,8 +21,19 @@ import csv
 import pathlib
 import sys
 
-CONTROL_IDS = {"Control_HB3", "Control_Dd2", "Control_KH2", "control_KH2",
-               "control_Dd2", "KH2", "PC", "NC"}
+# The single control-ID list shared with the R stages (bin/_controls.R).
+CONTROL_FILE = (pathlib.Path(__file__).resolve().parent.parent
+                / "assets" / "resources" / "control_ids.txt")
+
+
+def load_control_ids(path=CONTROL_FILE):
+    lines = (ln.strip() for ln in pathlib.Path(path).read_text().splitlines())
+    return {ln for ln in lines if ln and not ln.startswith("#")}
+
+
+CONTROL_IDS = load_control_ids()
+# "PC" is accepted as a control (it is in control_ids.txt), but its identity is
+# still to be confirmed by the lab, so nothing here asserts what it genotypes as.
 GENES = {"crt", "dhfr", "dhps", "mdr1", "k13", "csp", "msp1"}
 
 fails = []
@@ -47,7 +58,17 @@ def one(d, pat):
 
 
 def base_id(s):
-    return s.split("__", 1)[0]
+    # Trim: a sheet cell "PC " is still the positive control.
+    return s.split("__", 1)[0].strip()
+
+
+def is_control(sample_id):
+    return base_id(sample_id) in CONTROL_IDS
+
+
+def kh2_controls(sample_ids):
+    """Distinct base ids of the KH2 (k13 C580Y) controls present."""
+    return {b for b in map(base_id, sample_ids) if b in CONTROL_IDS and "KH2" in b}
 
 
 def expected_cohort(samplesheet, runs_csv, sheet):
@@ -77,7 +98,7 @@ def main():
     res = pathlib.Path(a.outdir) / "04_resistance"
     runs, members = expected_cohort(a.samplesheet, a.input, a.sheet)
     n_expected = len(members)
-    n_controls = sum(1 for _, s in members if s in CONTROL_IDS)
+    n_controls = sum(1 for _, s in members if is_control(s))
     n_field = n_expected - n_controls
 
     print("=" * 78)
@@ -145,19 +166,19 @@ def main():
     print("\n3. CONTROLS")
     k13 = read_csv(one(res / "02_genotype_calls", "*k13_variant_info.csv"))
     val = [r for r in k13 if r.get("k13_marker_classification") == "validated"]
-    ctrl_hits = {r["sample_id"] for r in val if base_id(r["sample_id"]) in CONTROL_IDS}
-    field_hits = {r["sample_id"] for r in val if base_id(r["sample_id"]) not in CONTROL_IDS}
+    ctrl_hits = {r["sample_id"] for r in val if is_control(r["sample_id"])}
+    field_hits = {r["sample_id"] for r in val if not is_control(r["sample_id"])}
     print(f"  k13 rows: {len(k13)};  WHO-validated calls: {len(val)}")
     for s in sorted(ctrl_hits)[:6]:
         print(f"    control {s}")
 
-    # KH2 is the ART-R positive control: if it is in the cohort it MUST call C580Y.
-    kh2_present = any(base_id(s) == "KH2" for _, s in members)
-    if kh2_present:
-        check(any(r["aa_mut"] == "C580Y" and base_id(r["sample_id"]) == "KH2" for r in val),
-              "positive control KH2 calls k13 C580Y")
+    # The KH2 control MUST call C580Y.
+    pos = kh2_controls(s for _, s in members)
+    if pos:
+        check(any(r["aa_mut"] == "C580Y" and base_id(r["sample_id"]) in pos for r in val),
+              f"KH2 control {'/'.join(sorted(pos))} calls k13 C580Y")
     else:
-        print("  (no KH2 control in this cohort - skipping the positive-control check)")
+        print("  (no KH2 control in this cohort - skipping the C580Y check)")
 
     if field_hits:
         print(f"  {len(field_hits)} FIELD sample(s) carry a validated ART-R marker: "

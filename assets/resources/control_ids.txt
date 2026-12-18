@@ -1,0 +1,11 @@
+# Control sample IDs: the ONE list every stage and the validator read.
+# One id per line; blank lines and '#' comments are ignored. Matched on the base
+# sample id (text before "__<run>", surrounding whitespace trimmed), case-sensitive.
+Control_HB3
+Control_Dd2
+Control_KH2
+control_KH2
+control_Dd2
+KH2
+PC
+NC
