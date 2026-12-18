@@ -21,7 +21,7 @@ Yellow = input, blue = step, green = output. `docs/workflow.png` is the same dia
 ```mermaid
 flowchart TD
     accTitle: ampliresist workflow
-    accDescr: Steps 1 to 17 from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
+    accDescr: Steps 1 to 17 (with 01b) from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
 
     runs[runs.csv<br/>fastq_pass/barcode* + optional summary]:::input
     refs[reference manifest<br/>7 amplicons]:::input
@@ -30,6 +30,7 @@ flowchart TD
 
     runs --> S01[01 SORT_FASTQS<br/>merge per barcode, drop small barcodes]:::proc
     runs -. summary given .-> S03[03 PYCOQC]:::proc
+    S01 -->|run fingerprints| S01b[01b VERIFY_RUNS_DISTINCT<br/>abort if a flowcell is supplied twice]:::proc
     S01 --> S02[02 NANOPLOT]:::proc
     S02 --> qc[(01_qc)]:::out
     S03 --> qc
