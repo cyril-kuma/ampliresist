@@ -82,7 +82,9 @@ summary tables (15) and conservative complexity-of-infection classifications (17
 **Panel markers are genotyped from read counts**, not from variant-caller records:
 the majority allele at the position is the call, a call is flagged *mixed* when
 the second base has at least `--mixed_min_frac` of the reads, and a cell below
-`--min_cov` (or whose amplicon is below it) is NA, never wild type. Stage 13 still
+`--min_cov` (or whose amplicon is below it) is NA, never wild type. A position
+where neither REF nor ALT holds at least half of the reads is also NA
+(`no majority allele`), so a third base or noise can never read as wild type. Stage 13 still
 reads Clair3's VCFs for kelch13 discovery beyond the panel, csp and msp1;
 medaka haploid and FreeBayes give VCFs only.
 

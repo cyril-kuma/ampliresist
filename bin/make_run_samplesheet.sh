@@ -9,7 +9,7 @@
 #     <run_name>/                       # == ont_multiplex_group in the workbook
 #       <flowcell_dir>/                 # e.g. 20250920_1723_X1_FAZ03468_7d2e8f91
 #         fastq_pass/                   # barcodeNN/*.fastq.gz
-#         sequencing_summary_*.txt      # exactly one
+#         sequencing_summary_*.txt      # optional (run QC only); at most one
 #
 # Usage:
 #   bin/make_run_samplesheet.sh <data_dir> [run_name ...] > runs.csv
@@ -19,9 +19,11 @@
 #
 # Discovery is DETERMINISTIC (runs sorted; exactly one flowcell required) and
 # validated: a run with zero flowcells, multiple ambiguous flowcells, a missing
-# fastq_pass/, or a missing/duplicated sequencing_summary_*.txt is a hard error
-# that names the run and shows the expected structure. It does NOT recurse to
-# arbitrary depth.
+# fastq_pass/, or more than one sequencing_summary_*.txt is a hard error that
+# names the run and shows the expected structure. A run with no sequencing
+# summary (e.g. reads downloaded from ENA) is listed with an empty summary column
+# and a warning; pycoQC is then skipped for it. It does NOT recurse to arbitrary
+# depth.
 #
 # DEPRECATED: a historical double-nested layout (<run>/<run>/<flowcell>/...) is
 # still tolerated with a warning — correct it to the canonical layout above.
@@ -33,7 +35,7 @@ warn() { echo "WARN:  $*" >&2; }
 
 usage() { echo "Usage: make_run_samplesheet.sh <data_dir> [run_name ...] > runs.csv" >&2; exit 2; }
 
-EXPECTED_TREE=$'expected:\n  <data_dir>/<run_name>/<flowcell_dir>/fastq_pass/\n  <data_dir>/<run_name>/<flowcell_dir>/sequencing_summary_*.txt'
+EXPECTED_TREE=$'expected:\n  <data_dir>/<run_name>/<flowcell_dir>/fastq_pass/\n  <data_dir>/<run_name>/<flowcell_dir>/sequencing_summary_*.txt (optional)'
 
 [[ $# -ge 1 ]] || usage
 DATA_DIR="$1"; shift || true
@@ -95,19 +97,24 @@ for run_dir in "${run_dirs[@]}"; do
 
     flow="$(resolve_flowcell "$run_dir" "$run_name")"
 
-    # Exactly one sequencing summary.
+    # At most one sequencing summary; none leaves the column empty.
     summ=()
     while IFS= read -r f; do summ+=("$f"); done \
         < <(find "$flow" -maxdepth 1 -type f -name 'sequencing_summary_*.txt' | sort)
-    [[ ${#summ[@]} -ge 1 ]] || err $''"$run_name"$': no sequencing_summary_*.txt in '"$flow"$'\n'"$EXPECTED_TREE"
-    [[ ${#summ[@]} -eq 1 ]] || err "$run_name: AMBIGUOUS — ${#summ[@]} sequencing_summary_*.txt files in $flow: ${summ[*]}"
-    [[ -r "${summ[0]}" ]] || err "$run_name: sequencing summary not readable: ${summ[0]}"
+    [[ ${#summ[@]} -le 1 ]] || err "$run_name: AMBIGUOUS — ${#summ[@]} sequencing_summary_*.txt files in $flow: ${summ[*]}"
+    summary=""
+    if [[ ${#summ[@]} -eq 1 ]]; then
+        [[ -r "${summ[0]}" ]] || err "$run_name: sequencing summary not readable: ${summ[0]}"
+        summary="${summ[0]}"
+    else
+        warn "$run_name: no sequencing_summary_*.txt in $flow; leaving the summary column empty (pycoQC will be skipped for this run)."
+    fi
 
     # fastq_pass must hold at least one barcode directory.
     nbc="$(find "$flow/fastq_pass" -mindepth 1 -maxdepth 1 -type d -name 'barcode*' | wc -l)"
     [[ "$nbc" -gt 0 ]] || warn "$run_name: fastq_pass/ contains no barcode* directories."
 
-    rows+=("$run_name,$flow,${summ[0]}")
+    rows+=("$run_name,$flow,$summary")
 done
 
 printf '%s\n' "${rows[@]}" | sort

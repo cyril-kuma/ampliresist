@@ -25,7 +25,10 @@ counts <- rbind(
   row("barcode01", "dhps", 1310, G = 1000),           # ref = resistant 437G
   row("barcode02", "dhps", 1310, C = 1000),           # alt = sensitive 437A
   row("barcode03", "dhps", 1310, G = 950, C = 50),    # 5% minor: not mixed at 0.10
-  row("barcode01", "crt", 227, A = 960, T = 40)       # third base only, 4%
+  row("barcode01", "crt", 227, A = 960, T = 40),      # third base only, 4%
+  row("barcode04", "dhps", 1310, G = 200, A = 400, T = 400),  # ref 20%, two other bases 40% each
+  row("barcode02", "crt", 227, A = 200, G = 400, T = 400),    # same on a normal marker
+  row("barcode03", "crt", 227, A = 480, C = 480, G = 40)      # ref 48%, alt 48%: neither majority
 )
 samples <- data.frame(run = "R1", ont_barcode = sprintf("barcode%02d", 1:6))  # 06 has no counts
 
@@ -59,6 +62,13 @@ check("437: alt call sensitive",  get("barcode02", "dhps_1310_GC")$call, "sensit
 check("5% minor not mixed",       get("barcode03", "dhps_1310_GC")$mixed, FALSE)
 check("other base is not alt",    get("barcode01", "crt_227_AC")$alt_count, 0)
 check("other base not mixed at 4%", get("barcode01", "crt_227_AC")$mixed, FALSE)
+check("third-base majority -> NA (ref_is_mutant)", get("barcode04", "dhps_1310_GC")$genotype, NA_integer_)
+check("third-base majority is not resistant",      get("barcode04", "dhps_1310_GC")$resistant, NA_integer_)
+check("third-base majority label (ref_is_mutant)", get("barcode04", "dhps_1310_GC")$call, "no majority allele")
+check("third-base majority mixed is NA",           get("barcode04", "dhps_1310_GC")$mixed, NA)
+check("third-base majority -> NA (normal)",        get("barcode02", "crt_227_AC")$genotype, NA_integer_)
+check("third-base majority label (normal)",        get("barcode02", "crt_227_AC")$call, "no majority allele")
+check("48/48 split with neither majority -> NA",   get("barcode03", "crt_227_AC")$genotype, NA_integer_)
 
 # --- sample sheet matching: an unmatched barcode stops the run and is named --------
 bams <- data.frame(run = c("R1", "R1", "R2"), ont_barcode = c("barcode01", "barcode02", "barcode01"))

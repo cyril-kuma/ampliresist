@@ -29,10 +29,19 @@ D="$TMP/noflow"; mkdir -p "$D/RUN_B"
 "$SCRIPT" "$D" >/dev/null 2>"$E" && no "missing flowcell not rejected" \
   || { grep -qi 'no flowcell' "$E" && ok "missing flowcell errors" || no "wrong msg (missing flowcell)"; }
 
-# 3. missing sequencing summary -> hard error
+# 3. missing sequencing summary -> accepted, empty summary column, warning names the run
 D="$TMP/nosum"; mkdir -p "$D/RUN_C/flowC/fastq_pass/barcode01"
-"$SCRIPT" "$D" >/dev/null 2>"$E" && no "missing summary not rejected" \
-  || { grep -qi 'sequencing_summary' "$E" && ok "missing summary errors" || no "wrong msg (missing summary)"; }
+if out=$("$SCRIPT" "$D" 2>"$E"); then
+  row=$(echo "$out" | tail -n +2)
+  [ "$(echo "$out" | tail -n +2 | grep -c .)" -eq 1 ] && [[ "$row" == RUN_C,*/flowC, ]] \
+    && grep -q 'RUN_C' "$E" && grep -qi 'sequencing_summary' "$E" \
+    && ok "missing summary: empty column + warning" || no "missing summary row/warning: $row"
+else no "missing summary wrongly rejected"; fi
+
+# 3b. two sequencing summaries -> ambiguous hard error
+D="$TMP/twosum"; mkflow "$D/RUN_F" flowF; : > "$D/RUN_F/flowF/sequencing_summary_flowF_def.txt"
+"$SCRIPT" "$D" >/dev/null 2>"$E" && no "two summaries not rejected" \
+  || { grep -qi 'AMBIGUOUS' "$E" && grep -q 'RUN_F' "$E" && ok "two summaries error" || no "wrong msg (two summaries)"; }
 
 # 4. two flowcells with fastq_pass -> ambiguous error
 D="$TMP/ambig"; mkflow "$D/RUN_D" flow1; mkflow "$D/RUN_D" flow2

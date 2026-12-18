@@ -13,7 +13,9 @@
 #   depth     = A + C + G + T reads at the position (deletions not counted)
 #   alt_frac  = ALT reads / depth
 #   genotype  = NA if depth < min_depth (or 0); otherwise 1 if alt_frac >= 0.5,
-#               else 0. 1 means "non-reference majority", not "resistant".
+#               0 if REF reads / depth >= 0.5, else NA (no majority allele: a third
+#               base or noise holds the reads). 1 means "non-reference majority",
+#               not "resistant".
 #   minor_frac= second most common base / depth
 #   mixed     = minor_frac >= mixed_min_frac (NA when genotype is NA)
 #   resistant = genotype, flipped where the 3D7 reference carries the mutant
@@ -98,13 +100,16 @@ nr_panel_calls <- function(counts, markers, samples, min_depth, mixed_min_frac) 
   second      <- if (nrow(x)) apply(bases, 1, function(r) sort(r, decreasing = TRUE)[2]) else numeric()
   x$minor_frac <- ifelse(x$depth > 0, second / x$depth, NA_real_)
 
-  x$genotype  <- ifelse(callable, as.integer(x$alt_frac >= 0.5), NA_integer_)
-  x$mixed     <- ifelse(callable, x$minor_frac >= mixed_min_frac, NA)
+  ref_frac    <- ifelse(x$depth > 0, x$ref_count / x$depth, NA_real_)
+  majority    <- callable & (x$alt_frac >= 0.5 | ref_frac >= 0.5)
+  x$genotype  <- ifelse(majority, as.integer(x$alt_frac >= 0.5), NA_integer_)
+  x$mixed     <- ifelse(majority, x$minor_frac >= mixed_min_frac, NA)
   x$resistant <- ifelse(x$ref_is_mutant, 1L - x$genotype, x$genotype)
   x$call <- ifelse(!callable, "not callable",
+            ifelse(!majority, "no majority allele",
             ifelse(x$mixed,
                    ifelse(x$resistant == 1, "mixed, resistant majority", "mixed, sensitive majority"),
-                   ifelse(x$resistant == 1, "resistant", "sensitive")))
+                   ifelse(x$resistant == 1, "resistant", "sensitive"))))
 
   x$alt_frac   <- round(x$alt_frac, 4)
   x$minor_frac <- round(x$minor_frac, 4)

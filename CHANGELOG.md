@@ -16,6 +16,13 @@
 
 ### Fixed (continued)
 
+- **No majority allele is NA, not wild type.** A panel cell is genotype 0 only when
+  REF holds at least half of the reads, and 1 only when ALT does; otherwise it is
+  NA with call `no majority allele`, so the `ref_is_mutant` flip (dhps A437G) can
+  never turn a third-base majority into `resistant`.
+- **`bin/make_run_samplesheet.sh` accepts a run with no sequencing summary** (empty
+  column plus a warning), matching the optional summary in the pipeline. More than
+  one summary is still an error.
 - **An unmatched barcode stops stage 13.** A barcode with reads but no row in the
   sample sheet used to be dropped with a message; the run now stops and names the
   `run/barcode` (`nr_match_panel_samples`, tested in `tests/test_panel_calls.R`).
