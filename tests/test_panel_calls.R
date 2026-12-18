@@ -127,6 +127,12 @@ add("R2", "barcode12", "dhfr", 175, "T", "C", 500, 500, 7, 100)
 # dhps S436A (1306 T>G): clean run background (0.2%), but barcode11 has 0.6% fwd / 20% rev, pooled 10.3%
 for (b in bcs[c(1:10, 12)]) add("R2", b, "dhps", 1306, "T", "G", 500, 500, 1, 1)
 add("R2", "barcode11", "dhps", 1306, "T", "G", 500, 500, 3, 100)
+# dhps S436F (1307 C>T): reverse-strand noise again, 0.2% fwd / 13.6% rev in the run. barcode12 is
+# pooled 10.1% (pooled rule flags it); barcode11 models the 5.1% S436F cell with 1 forward vs ~20
+# reverse minor reads, at a depth where it is assessable.
+for (b in bcs[1:10]) add("R2", b, "dhps", 1307, "C", "T", 500, 500, 1, 68)
+add("R2", "barcode11", "dhps", 1307, "C", "T", 225, 225, 1, 22)
+add("R2", "barcode12", "dhps", 1307, "C", "T", 500, 500, 1, 100)
 # dhps A437G (1310 G>C, 3D7 carries the mutant G): barcode12 has a strand-balanced 5.2% sensitive minor
 for (b in bcs[1:11]) add("R2", b, "dhps", 1310, "G", "C", 500, 500, 1, 1)
 add("R2", "barcode12", "dhps", 1310, "G", "C", 500, 500, 26, 26)
@@ -180,6 +186,15 @@ check("S436A noise: call stays sensitive",    g2(strand, "R2", "barcode11", "dhp
 check("S436A noise: strand-resolved reads",
       unlist(g2(strand, "R2", "barcode11", "dhps_1306_TG")[c("minor_fwd", "minor_rev", "minor_reads")]),
       c(minor_fwd = 3, minor_rev = 100, minor_reads = 103))
+
+check("S436F noise: pooled rule flags 10.1%", g2(pooled, "R2", "barcode12", "dhps_1307_CT")$mixed, TRUE)
+check("S436F noise: strand rule does not",    g2(strand, "R2", "barcode12", "dhps_1307_CT")$mixed, FALSE)
+check("S436F noise: minor label",             g2(strand, "R2", "barcode12", "dhps_1307_CT")$minor_label, "resistant allele")
+check("S436F noise: f_min",                   g2(strand, "R2", "barcode12", "dhps_1307_CT")$f_min, 0.002)
+check("S436F 5.1% (1 fwd / 22 rev): assessable, not mixed",
+      c(g2(strand, "R2", "barcode11", "dhps_1307_CT")$assessable, g2(strand, "R2", "barcode11", "dhps_1307_CT")$mixed),
+      c(TRUE, FALSE))
+check("S436F typical cell not flagged (pooled 6.9%)", g2(pooled, "R2", "barcode01", "dhps_1307_CT")$mixed, FALSE)
 
 # named missed minors: real, strand-balanced ~5%
 a437 <- g2(strand, "R2", "barcode12", "dhps_1310_GC")

@@ -205,11 +205,12 @@ non-panel base), `minor_reads`, `minor_fwd`, `minor_rev`, `depth_fwd`, `depth_re
 `mixed_detect_limit`, and `ambiguous_majority` (ALT fraction 45-55%; the majority
 call is not changed).
 
-Why it exists: on the 22 published DBS (374 sample x marker cells, ONT R10.4.1) the
-10% pooled rule falsely flags reverse-strand context noise at dhfr C59R, dhps S436A
-and S436F (90-99% of the minority reads on one strand) and misses real,
-strand-balanced ~5% minors (e.g. dhps A437G 5.2%, dhfr S108N 5.8%). The rule
-changes 4 of those cells.
+Why it exists: on the 22 published DBS (374 sample x marker cells, ONT R10.4.1)
+dhfr C59R, dhps S436A and dhps S436F carry recurrent reverse-strand context noise
+(90-99% of the minority reads on one strand; a pooled background of 7.5-9.4%), so
+the 10% pooled line is only 1.1-1.3x the noise there. It flagged one noise cell
+(S436A, 10.3%) and missed strand-balanced ~5% minors (dhps A437G 5.2%, dhfr S108N
+5.8%). Only four cells differ between the two rules.
 
 **Evidence limits.** The `strand` thresholds were tuned **and** evaluated on the same
 22 published samples, only four cells differ between the rules, there are no lab
