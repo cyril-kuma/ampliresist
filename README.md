@@ -232,7 +232,7 @@ linux/amd64, except medaka and pycoQC (amd64 only).
 
 | Tool | Version | Steps | Image |
 |---|---|---|---|
-| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 04, 11b, 16 | `ampliresist-python:3.14.10` |
+| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 01b, 04, 11b, 16 | `ampliresist-python:3.14.10` |
 | NanoPlot | 1.48.0 | 02 | `ampliresist-nanoplot:1.48.0` |
 | pycoQC | 2.5.2 | 03 | `ampliresist-pycoqc:2.5.2` |
 | minimap2, samtools | 2.31, 1.25 | 05–07, 12b | `ampliresist-minimap2-samtools:2.31-1.25` |
@@ -316,7 +316,7 @@ nextflow.config          params, profiles, reporting
 nextflow_schema.json     parameter validation (nf-schema)
 conf/                    base (resources) · modules (publishDir, ext.args) · test
 modules/local/           one process per file, numbered by execution order
-  01_sort_fastqs … 08_bedtools_genomecov
+  01_sort_fastqs · 01b_verify_runs_distinct … 08_bedtools_genomecov
   09a_clair3 / 09c_medaka_haploid / 09d_freebayes   (alternatives)
   10_bgzip_tabix · 11_gunzip_vcf · 11b_per_call_table
   12_amplicon_coverage … 15_summary_tables      (drug resistance)
@@ -326,8 +326,9 @@ subworkflows/local/
   04_call_variants  05_drug_resistance
 bin/                     executables, staged onto PATH inside each task
   make_run_samplesheet.sh  download_upstream_test_data.py
+  run_fingerprint.sh  verify_runs_distinct.sh
   01_amplicon_coverage.R … 04_summary_tables.R · 06_complexity_of_infection.R
-  (+ _setup.R, _pipeline_paths.R)
+  (+ _setup.R, _controls.R, _pipeline_paths.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
 envs/                    one conda env per tool (exact pins); also the image recipes
