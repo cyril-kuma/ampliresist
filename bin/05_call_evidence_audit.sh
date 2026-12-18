@@ -17,8 +17,10 @@
 #   4. genuine mixed infection   -> allele fraction should VARY across specimens
 #
 # A position that survives 1-3 with clean reads but shows an invariant allele
-# fraction across unrelated infections is a fixed-stoichiometry co-amplification,
-# not biology. That is the finding for mdr1 Y184F (see docs/CALLABILITY.md).
+# fraction across unrelated infections is not a per-sample genotype. The script
+# does not say where the second template comes from: shared DNA across the run
+# (contamination or carry-over; check the negative control) and co-amplification
+# are both consistent with it (see docs/CALLABILITY.md).
 #
 # Usage:
 #   bin/05_call_evidence_audit.sh <gene> <pos> <bam_dir> <control_barcode> [n_field]
@@ -91,5 +93,6 @@ done
 echo
 echo "Interpretation: depth rules out (1); per-allele MAPQ and strand balance rule"
 echo "out (2); a clean clonal control rules out (3); an invariant allele fraction"
-echo "across field specimens rules out (4) -- leaving co-amplification of a second"
-echo "template as the only mechanism consistent with all four observations."
+echo "across field specimens rules out (4). What remains is a second template at a"
+echo "fixed share in every specimen: check the negative control and the run-level"
+echo "background check before reading these calls per sample."

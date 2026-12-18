@@ -30,12 +30,14 @@
 # conclusive for monogenomic. It is a filter, not a COI estimate, and it must not
 # be reported as one.
 #
-# EXCLUDING THE ARTEFACTS IS NOT OPTIONAL
-# ---------------------------------------
-# The four systematic-artefact positions (see docs/CALLABILITY.md) are called
-# heterozygous in ~100% of specimens. Counting them would classify essentially
-# the entire cohort as polygenomic -- the number would be an artefact of the
-# assay, not a property of the parasites.
+# EXCLUDING THE RECURRENT-HETEROZYGOUS POSITIONS IS NOT OPTIONAL
+# ---------------------------------------------------------------
+# Positions in stage 13's recurrent-heterozygous catalogue (written as
+# *_artefact_catalogue.csv, column is_artefact; see docs/CALLABILITY.md) are
+# called heterozygous in nearly every specimen at a similar AF. Counting them
+# would classify essentially the entire cohort as polygenomic from a pattern that
+# independent infections do not produce. The catalogue makes no claim about
+# which marker is real; it only says these calls are not per-sample evidence.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -108,7 +110,7 @@ artefacts <- readr::read_csv(artefact_csv, show_col_types = FALSE) %>%
   filter(is_artefact) %>%
   pull(snp_id)
 
-message("[coi] excluding ", length(artefacts), " artefact positions: ",
+message("[coi] excluding ", length(artefacts), " recurrent-heterozygous positions: ",
         paste(artefacts, collapse = ", "))
 
 coi <- calls %>%
@@ -142,6 +144,6 @@ message("[coi] specimens: ", nrow(coi))
 message("[coi] polygenomic (>=1 real het call): ", n_poly,
         sprintf(" (%.1f%%)", 100 * n_poly / nrow(coi)))
 message("[coi] mono-compatible: ", nrow(coi) - n_poly)
-message("[coi] NOTE: het calls attributable to artefacts and excluded: ",
+message("[coi] NOTE: het calls at recurrent-heterozygous positions, excluded: ",
         sum(coi$n_het_artefactual))
 message("[coi] wrote ", out_tsv)

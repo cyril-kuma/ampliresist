@@ -2,9 +2,9 @@
 //
 // P. falciparum is haploid in the host, so a heterozygous call means more than
 // one clone. Complexity is therefore read from within-sample heterozygosity
-// across the amplicon panel, EXCLUDING the systematic-artefact positions --
-// those are het in ~100% of specimens and would classify the whole cohort as
-// polyclonal (see docs/CALLABILITY.md).
+// across the amplicon panel, EXCLUDING the recurrent-heterozygous positions
+// catalogued by stage 13 -- those are het in nearly every specimen and would
+// classify the whole cohort as polyclonal (see docs/CALLABILITY.md).
 //
 // msp1, the canonical COI marker, is unavailable: it carries zero reads in every
 // specimen. The amplicon was never generated.

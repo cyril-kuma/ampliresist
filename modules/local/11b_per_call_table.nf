@@ -2,13 +2,14 @@
 //
 // The R analysis stages collapse each call to a binary mutant/wild-type and then
 // discard GT, AF and DP. Everything needed to QC the calls therefore vanishes
-// before the analysis can see it -- which is how a systematic ~0.5-AF artifact
-// (k13 C580Y, mdr1 Y184F, dhps K540N/A581G) survived as far as the results.
+// before the analysis can see it -- which is how a recurrent ~0.5-AF heterozygous
+// call shared by every sample of a run can survive as far as the results.
 //
-// The artifact signature is only visible in this table: a real variant is
-// GT=1 (haploid) at AF ~0.9 and varies between specimens; a systematic error is
-// GT=0/1 at AF ~0.5 in nearly EVERY specimen with a very tight cross-sample sd.
-// Emit it as a first-class output so the QC is auditable, not accidental.
+// That pattern is only visible in this table: a clonal variant is GT=1 (haploid)
+// at AF ~0.9 and varies between specimens; the recurrent pattern is GT=0/1 at a
+// similar AF in nearly EVERY specimen, with a tight cross-sample sd. Its cause is
+// a separate question (see docs/CALLABILITY.md). Emit the table as a first-class
+// output so the QC is auditable, not accidental.
 
 process PER_CALL_TABLE {
     tag "${run_name}"
