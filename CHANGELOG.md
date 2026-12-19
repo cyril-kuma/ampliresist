@@ -35,6 +35,20 @@
 - **README states the container-image situation**: the `ghcr.io/cyril-kuma/ampliresist-*`
   images are not anonymously pullable, so users must build them
   (`containers/build_images.sh`), use their own registry, or use `-profile conda`.
+- **Clair3 model provenance describes the files Clair3 2.0.6 loads.**
+  `assets/references/clair3_models/PROVENANCE.md` and `PROVENANCE.sha256` described
+  the Clair3 1.x TensorFlow layout and the removed `hkubal/clair3` image, and their
+  download commands fetched TensorFlow archives that preflight rejects. They now
+  give the HKU download commands for `pileup.pt` and `full_alignment.pt` of
+  `r1041_e82_400bps_sup_v430` and `r1041_e82_400bps_sup_g615`, the SHA-256 of each
+  file (re-downloaded and matched on 2026-12-19), what has been checked, and what
+  has not. `tests/test_clair3_provenance.sh` keeps the checksum file in step with
+  preflight and `PROVENANCE.md`.
+- **Clair3 messages in `main.nf` are accurate.** The missing-model error no longer
+  says the image ships only R9.4.1 models (the 2.0.6 image bundles R10.4.1 models,
+  but not v430 or g615) or that the data is v4.3.0. The drug-resistance guard now
+  says what still needs Clair3: k13 discovery, csp, msp1 and the artefact catalogue
+  (stage 13) and stage 17. Panel markers come from read counts.
 
 ### Fixed (continued)
 

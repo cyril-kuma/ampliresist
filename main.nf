@@ -34,7 +34,7 @@ workflow {
 
     // Cross-parameter checks the JSON schema cannot express on its own.
     if (params.variant_caller == 'clair3' && !params.clair3_model) {
-        error("--clair3_model is required when --variant_caller is 'clair3'. It must match the basecaller chemistry (this data is R10.4.1, dna_r10.4.1_e8.2_400bps_sup@v4.3.0); the Clair3 image only ships R9.4.1 models.")
+        error("--clair3_model is required when --variant_caller is 'clair3'. It must match the basecaller and chemistry of the reads, e.g. r1041_e82_400bps_sup_v430 (Dorado v4.3.0 SUP) or r1041_e82_400bps_sup_g615 (Guppy 6.x SUP); the Clair3 image bundles neither. See assets/references/clair3_models/PROVENANCE.md.")
     }
     if (params.variant_caller == 'medaka_haploid' && !params.medaka_model) {
         error("--medaka_model is required when --variant_caller is 'medaka_haploid'. It must match the basecaller, e.g. r1041_e82_400bps_sup_variant_v4.3.0 (Dorado v4.3.0 SUP) or r1041_e82_400bps_sup_variant_g615 (Guppy 6.x SUP); a path to a model file keeps the run offline.")
@@ -45,11 +45,14 @@ workflow {
     if (params.clair3_model && params.variant_caller != 'clair3') {
         log.warn("--clair3_model was given but --variant_caller is '${params.variant_caller}'; it will be ignored.")
     }
-    // Stage 13 reads Clair3's FORMAT GT, DP and AF. medaka writes none of them and
-    // FreeBayes has no AF, so with another caller every marker came out wild type
-    // while the run still succeeded. Other callers are kept for VCF output only.
+    // Panel markers are genotyped from read counts (stage 12b) and do not depend on
+    // the caller. k13 discovery, csp, msp1 and the artefact catalogue (stage 13)
+    // still read Clair3's FORMAT GT, DP and AF, and the complexity-of-infection
+    // table (stage 17) reads GT and AF. medaka writes no FORMAT DP or AF, and
+    // FreeBayes no AF, so with another caller those outputs would come out empty or
+    // wrong while the run still succeeded. Other callers are kept for VCF output only.
     if (params.drug_resistance && params.variant_caller != 'clair3') {
-        error("--drug_resistance needs --variant_caller clair3 (stage 13 reads Clair3's FORMAT GT/DP/AF). For '${params.variant_caller}' VCFs only, add --drug_resistance false.")
+        error("--drug_resistance needs --variant_caller clair3: k13 discovery, csp, msp1 and the artefact catalogue (stage 13) and stage 17 read Clair3's FORMAT GT/DP/AF. For '${params.variant_caller}' VCFs only, add --drug_resistance false.")
     }
 
     //

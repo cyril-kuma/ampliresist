@@ -148,7 +148,7 @@ in `assets/`; the Clair3 model must be downloaded once (see above).
 | `conda` | Linux only | one env per tool from `envs/*.yml` (exact pins); stops early on macOS, because clair3, medaka and pycoQC have no macOS builds |
 | `sensitivity_10x` | any | add to a profile above (`-profile docker,sensitivity_10x`) to rerun with `--min_cov 10`; writes to `results_sensitivity_10x` unless `--outdir` is given |
 
-Clair3 2.x (the `conda` env) needs the PyTorch model files (`pileup.pt`,
+Clair3 2.0.6 (the image and the `conda` env) needs the PyTorch model files (`pileup.pt`,
 `full_alignment.pt`) in the `--clair3_model` directory; see
 `assets/references/clair3_models/PROVENANCE.md`.
 
@@ -352,7 +352,11 @@ tests/validate_cohort.py --outdir results \
 | `nextflow run . -profile docker -stub-run …` | validates the whole channel topology in seconds |
 | `nextflow run . -profile test,docker` | end-to-end run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). Spans two runs, so it exercises the pooled-cohort path and the (run, barcode) join. **The test data is study data and is not distributed**, so this only works where it exists locally. |
 | `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
+<<<<<<< HEAD
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
+=======
+| `tests/test_clair3_provenance.sh` | the Clair3 checksum file lists exactly the two Clair3 2.x files (`pileup.pt`, `full_alignment.pt`) for each documented model, agrees with `PROVENANCE.md`, and matches any model folder already downloaded |
+>>>>>>> 02a6703 (fix: document the Clair3 2.0.6 PyTorch model files and correct Clair3 messages)
 | `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
