@@ -42,8 +42,8 @@
   give the HKU download commands for `pileup.pt` and `full_alignment.pt` of
   `r1041_e82_400bps_sup_v430` and `r1041_e82_400bps_sup_g615`, the SHA-256 of each
   file (re-downloaded and matched on 2026-12-19), what has been checked, and what
-  has not. `tests/test_clair3_provenance.sh` keeps the checksum file in step with
-  preflight and `PROVENANCE.md`.
+  has not. `tests/test_clair3_provenance.sh` checks the checksum file
+  lists exactly the `pileup.pt` and `full_alignment.pt` Clair3 2.x files, with no TensorFlow entries.
 - **Clair3 messages in `main.nf` are accurate.** The missing-model error no longer
   says the image ships only R9.4.1 models (the 2.0.6 image bundles R10.4.1 models,
   but not v430 or g615) or that the data is v4.3.0. The drug-resistance guard now
