@@ -41,6 +41,6 @@ else grep -q "needs --variant_caller clair3" log4 && ok "freebayes + drug_resist
 
 # 5. schema: unknown value for a constrained parameter
 if nf --input "$FX/runs.csv" --variant_caller nonsense --outdir "$TMP/w/o5" >log5 2>&1; then no "invalid variant_caller accepted"
-else ok "schema rejects invalid variant_caller"; fi
+else grep -Eq -- "--variant_caller.*nonsense" log5 && ok "schema rejects invalid variant_caller" || no "wrong error for invalid variant_caller"; fi
 
 echo "stub-run: $pass passed, $fail failed"; [ "$fail" -eq 0 ]
