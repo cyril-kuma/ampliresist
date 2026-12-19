@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same PR/branch supersedes the running one.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NXF_VER: "25.04.7"          # keep in step with manifest.nextflowVersion (>=23.10.0)
+  NXF_ANSI_LOG: "false"
+
+jobs:
+  # Unit tests for the scripts that carry the science: genotype calling, control
+  # handling, the marker table, run discovery and the duplicate-flowcell guard.
+  # All use synthetic fixtures built on the fly; none needs containers or data.
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install R and readxl
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-readxl r-cran-dplyr
+      - name: R tests
+        run: |
+          set -e
+          for t in tests/test_*.R; do echo "== $t"; Rscript "$t"; done
+      - name: Python tests
+        run: python3 tests/test_controls.py
+      - name: Shell tests
+        run: |
+          set -e
+          for t in tests/test_run_discovery.sh tests/test_run_guard.sh; do echo "== $t"; bash "$t"; done
+
+  # Static checks: cheap, and they catch the typo that otherwise only shows up
+  # 40 minutes into a real run.
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: shellcheck (bin/ and tests/ scripts)
+        run: shellcheck -S warning bin/*.sh tests/*.sh containers/*.sh
+      - name: Python syntax
+        run: python3 -m py_compile bin/*.py tests/*.py
+      - name: R syntax (parse every script, run nothing)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends r-base-core
+          for f in bin/*.R tests/*.R; do Rscript -e "invisible(parse(file = '$f'))" || exit 1; done
+      - name: Parameter schema and sample sheets are well-formed
+        run: |
+          python3 - <<'PY'
+          import json, csv
+          s = json.load(open("nextflow_schema.json"))
+          assert "$schema" in s and (s.get("defs") or s.get("$defs") or s.get("definitions")), "schema has no definitions"
+          for p in ("assets/runs.example.csv", "assets/samplesheet.template.csv", "assets/references/manifests/reference_manifest.csv"):
+              rows = list(csv.reader(open(p)))
+              assert rows and all(len(r) == len(rows[0]) for r in rows if r), f"{p}: ragged CSV"
+          print("ok")
+          PY
+
+  # Runs the real workflow graph with every process stubbed: catches channel and
+  # join mistakes, missing includes, schema/params drift and preflight regressions.
+  # It cannot catch anything inside a process script or container.
+  stub-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Cache Nextflow (launcher + nf-schema plugin)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.nextflow
+          key: nextflow-${{ env.NXF_VER }}-${{ hashFiles('nextflow.config') }}
+      - name: Install Nextflow
+        run: |
+          curl -fsSL "https://github.com/nextflow-io/nextflow/releases/download/v${NXF_VER}/nextflow" -o nextflow
+          chmod +x nextflow && sudo mv nextflow /usr/local/bin/ && nextflow -version
+      - name: Config parses
+        run: nextflow config . > /dev/null
+      - name: Stub run and preflight checks
+        run: tests/test_stub_run.sh
