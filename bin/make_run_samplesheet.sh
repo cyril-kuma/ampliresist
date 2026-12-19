@@ -95,26 +95,26 @@ for run_dir in "${run_dirs[@]}"; do
     seen_runs+="$run_name"$'\n'
     [[ -r "$run_dir" ]] || err "$run_name: run directory not readable: $run_dir"
 
-    flow="$(resolve_flowcell "$run_dir" "$run_name")"
+    flowcell="$(resolve_flowcell "$run_dir" "$run_name")"
 
     # At most one sequencing summary; none leaves the column empty.
     summ=()
     while IFS= read -r f; do summ+=("$f"); done \
-        < <(find "$flow" -maxdepth 1 -type f -name 'sequencing_summary_*.txt' | sort)
-    [[ ${#summ[@]} -le 1 ]] || err "$run_name: AMBIGUOUS — ${#summ[@]} sequencing_summary_*.txt files in $flow: ${summ[*]}"
+        < <(find "$flowcell" -maxdepth 1 -type f -name 'sequencing_summary_*.txt' | sort)
+    [[ ${#summ[@]} -le 1 ]] || err "$run_name: AMBIGUOUS — ${#summ[@]} sequencing_summary_*.txt files in $flowcell: ${summ[*]}"
     summary=""
     if [[ ${#summ[@]} -eq 1 ]]; then
         [[ -r "${summ[0]}" ]] || err "$run_name: sequencing summary not readable: ${summ[0]}"
         summary="${summ[0]}"
     else
-        warn "$run_name: no sequencing_summary_*.txt in $flow; leaving the summary column empty (pycoQC will be skipped for this run)."
+        warn "$run_name: no sequencing_summary_*.txt in $flowcell; leaving the summary column empty (pycoQC will be skipped for this run)."
     fi
 
     # fastq_pass must hold at least one barcode directory.
-    nbc="$(find "$flow/fastq_pass" -mindepth 1 -maxdepth 1 -type d -name 'barcode*' | wc -l)"
+    nbc="$(find "$flowcell/fastq_pass" -mindepth 1 -maxdepth 1 -type d -name 'barcode*' | wc -l)"
     [[ "$nbc" -gt 0 ]] || warn "$run_name: fastq_pass/ contains no barcode* directories."
 
-    rows+=("$run_name,$flow,$summary")
+    rows+=("$run_name,$flowcell,$summary")
 done
 
 printf '%s\n' "${rows[@]}" | sort
