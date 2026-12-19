@@ -14,7 +14,7 @@ no(){ echo "  FAIL: $1"; fail=$((fail+1)); }
 "$HERE/tests/make_stub_fixture.sh" "$TMP/fx" >/dev/null || exit 1
 FX="$TMP/fx"; mkdir -p "$TMP/w"; cd "$TMP/w" || exit 1
 nf(){ nextflow run "$HERE" -stub-run -ansi-log false --min_barcode_dir_size 1 \
-        --samplesheet "$FX/samplesheet.xlsx" --clair3_model "$FX/clair3_model" "$@"; }
+        --samplesheet "$FX/samplesheet.xlsx" --clair3_model "${CLAIR3_MODEL:-$FX/clair3_model}" "$@"; }
 
 # 1. happy path: two flowcells pooled into one cohort, every stage publishes
 if nf --input "$FX/runs.csv" --outdir "$TMP/w/out" >log1 2>&1; then
@@ -32,7 +32,7 @@ else grep -q "duplicate run_name" log2 && ok "duplicate run_name rejected" || no
 
 # 3. preflight: a Clair3 model without PyTorch weights must abort
 mkdir "$TMP/badmodel"
-if nf --input "$FX/runs.csv" --clair3_model "$TMP/badmodel" --outdir "$TMP/w/o3" >log3 2>&1; then no "empty Clair3 model accepted"
+if CLAIR3_MODEL="$TMP/badmodel" nf --input "$FX/runs.csv" --outdir "$TMP/w/o3" >log3 2>&1; then no "empty Clair3 model accepted"
 else grep -q "Clair3 model file missing" log3 && ok "empty Clair3 model rejected" || no "wrong error for Clair3 model"; fi
 
 # 4. cross-parameter rule: drug_resistance needs clair3
