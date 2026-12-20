@@ -167,8 +167,8 @@ def main():
           f"n_total == field-sample count, i.e. controls excluded ({totals} vs {n_field})")
 
     # Callability is a property of the CODON, not the gene: a gene can hold both a
-    # well-covered marker and an artefact-masked one with n_callable = 0. Keying a
-    # dict on gene silently kept whichever SNP came last, so MDR1 reported 0
+    # well-covered marker and a masked one (e.g. by the run background check) with
+    # n_callable = 0. Keying a dict on gene silently kept whichever SNP came last, so MDR1 reported 0
     # callable when mdr1_256_AT is callable in every sample. Report the best-covered
     # marker per gene, and name any masked ones rather than letting them overwrite.
     by_gene = {}

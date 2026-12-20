@@ -247,8 +247,8 @@ is masked by default: every panel call of that run becomes NA with call `run fai
 background check` (read counts kept), so frequencies and haplotypes leave it out.
 `--run_background_action report` keeps the calls and labels them, and stage 14 then
 warns, naming each failed run, that its calls feed the frequency, haplotype and GRC
-tables unmasked; `stop` ends stage 13. Verdicts are in `*_run_qc.csv` (per run) and `*_run_background_check.csv` (per
-position); the long per-sample tables (panel read calls, sample-row haplotypes,
+tables unmasked; `stop` ends stage 13. Verdicts are in `*_run_qc.csv` (per run) and
+`*_run_background_check.csv` (per position); the long per-sample tables (panel read calls, sample-row haplotypes,
 k13, csp, complexity of infection) carry a `run_background` column, and the wide
 sample-column table is NA for a masked run.
 
