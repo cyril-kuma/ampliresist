@@ -64,15 +64,6 @@ grep ' r1041_e82_400bps_sup_g615/' PROVENANCE.sha256 | shasum -a 256 -c -
 
 On Linux `sha256sum -c -` works the same way. Each line must print `OK`.
 
-The same sums, for reference:
-
-```
-806d7439555c157f3b75f2d7fb317c15985a2be6562184bb734c72aaf68d0287  r1041_e82_400bps_sup_v430/pileup.pt
-235bbde32c675bf09032a2bd410f63e521ee36e0a2ab70b9bdc1988dfe768f87  r1041_e82_400bps_sup_v430/full_alignment.pt
-295d1306d568066559d1d0642359fd8e693d4b3e268eb2c215f83dca4f9800f9  r1041_e82_400bps_sup_g615/pileup.pt
-e250f4ffddac532db0e351c2a1687c323955fd1eabc36ec52bb7536f22900188  r1041_e82_400bps_sup_g615/full_alignment.pt
-```
-
 ## How the sums were obtained
 
 HKU publishes no checksums, so these sums come from our own downloads:
