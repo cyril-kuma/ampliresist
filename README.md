@@ -220,8 +220,42 @@ mixtures with known minor-allele fractions yet, and the strand criterion rests o
 three recurrent noisy sites. That is why `pooled` stays the default until a
 lab-mixture series has been sequenced; do not read a `strand` flag as validated.
 Neither rule detects run-level contamination (a shared allele moves the majority
-call itself), neither covers kelch13 or csp (outside the read-count panel), and
-replicate PCRs, not these rules, address low-template loss of a minor allele.
+call itself; the [run-level background check](#run-level-background-check) does),
+neither covers kelch13 or csp (outside the read-count panel), and replicate PCRs,
+not these rules, address low-template loss of a minor allele.
+
+## Run-level background check
+
+DNA that reaches every library of a run (contamination, amplicon carry-over) is
+read as each sample's own genotype, and inside one sample it looks exactly like a
+mixed infection. Stage 13 therefore checks **each run** across its field samples
+before writing any per-sample table (`bin/_run_background.R`):
+
+- scan every position inside the crt, dhfr, dhps, mdr1 and k13 amplicon windows
+  (not csp, whose repeat region is noisy in a clean run, nor msp1);
+- a field sample is eligible at a position with depth >= `--min_cov` and >= 20 reads
+  per strand, and **carries** the position's shared pattern when both of the two most
+  common bases hold >= 5% of the reads on **each** strand;
+- a position is **flagged** when >= 80% of at least 5 eligible field samples carry it;
+- the run is `FAIL` (any position flagged), `NOT_ASSESSABLE` (no position had 5
+  eligible samples; never a silent pass) or `PASS`.
+
+The negative control (`NC`) is evidence: at a flagged position, >= 10 reads of
+either base mean it carries the shared allele, which is named as a reason; an NC
+reaching `--min_cov` is reported. Positive controls are evidence only. A failing run
+is masked by default: every panel call of that run becomes NA with call `run failed
+background check` (read counts kept), so frequencies and haplotypes leave it out.
+`--run_background_action report` keeps the calls and labels them, and stage 14 then
+warns, naming each failed run, that its calls feed the frequency, haplotype and GRC
+tables unmasked; `stop` ends stage 13. Verdicts are in `*_run_qc.csv` (per run) and
+`*_run_background_check.csv` (per position); the long per-sample tables (panel read calls, sample-row haplotypes,
+k13, csp, complexity of infection) carry a `run_background` column, and the wide
+sample-column table is NA for a masked run.
+
+On the 22 published DBS the clean run peaks at a share of 0.23; synthetic shared
+contamination added to every sample is flagged from about 8% of the reads. Shared
+DNA is invisible where the samples already carry its allele, and the defaults have
+not been tested on a lab dilution series. Details: `docs/CALLABILITY.md`.
 
 ## Key parameters
 
@@ -236,6 +270,7 @@ replicate PCRs, not these rules, address low-template loss of a minor allele.
 | `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. |
 | `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads (`--mixed_rule pooled` only). The majority call and the frequencies do not depend on it. |
 | `--mixed_rule` | `pooled` | `pooled` (default) is the rule above. `strand` is the optional strand-resolved, background-guarded rule; see [Mixed calls](#mixed-calls). |
+| `--run_background_action` | `mask` | What happens to a run that fails the [run-level background check](#run-level-background-check): `mask` (its panel calls become NA), `report` (calls kept, labelled in the long tables) or `stop` (stage 13 fails). |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
 | `--container_registry` | `ghcr.io/cyril-kuma` | Registry prefix of the per-tool images. The default is not publicly pullable; build locally or point this at your own registry (see *Container images*). |
 | `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
@@ -315,6 +350,10 @@ Key genotype files in `04_resistance/02_genotype_calls/`:
   `1` means the **non-reference** allele is the majority; the `coding` column says
   whether that is resistant or, where 3D7 carries the mutant (dhps A437G),
   sensitive.
+- `*_run_qc.csv` and `*_run_background_check.csv`: the
+  [run-level background check](#run-level-background-check), per run and per
+  position. Read them before any per-sample table: a `FAIL` run's genotypes are not
+  that run's samples' own.
 
 ## Safeguards
 
@@ -329,7 +368,8 @@ because each one corresponds to a failure that actually happened:
 | `_setup.R` sample-id uniqueness | controls (the ids in `assets/resources/control_ids.txt`, the one control list every stage and the validator read; e.g. KH2, PC, NC) are re-sequenced on **every** flowcell, so `sample_id` is not unique once runs are pooled. Each sequencing instance is disambiguated (`KH2__<run>`); a residual duplicate aborts. |
 | stage 12 fan-out check | the coverage table having more rows than the cohort has samples — the signature of a merge fanning out on a non-unique `sample_id` (one control on 5 runs produced **5⁶ = 15,625** rows). |
 | stage 12 join check | no coverage row matching any `sample_id` — a broken join, not a result. |
-| stage 14 callability check | *every* marker reporting `n_callable = 0`. |
+| stage 13 run background check | one allele pattern shared by the field samples of a run (contamination or carry-over); the run is masked by default. See [Run-level background check](#run-level-background-check). |
+| stage 14 callability check | *every* marker reporting `n_callable = 0`, unless every run was masked by the run background check (then NA frequencies with a warning). |
 
 None of these hardcodes a cohort size: they all derive from the sample sheet
 filtered to the runs in `--input`, so they scale from 96 samples to 6,000.
@@ -341,6 +381,11 @@ independently:
 tests/validate_cohort.py --outdir results \
     --input runs.csv --samplesheet samplesheet.xlsx
 ```
+
+It fails on a run that failed the background check. Add
+`--expect-control-call PC:C580Y` (repeatable) to also require a named control's k13
+call in every run it was sequenced on; this is opt-in because the identity of `PC`
+is not confirmed.
 
 > A clean integer scaling factor between a single run and a pooled cohort is **not**
 > evidence of correctness — it is exactly what duplicated input data looks like.
@@ -357,6 +402,7 @@ tests/validate_cohort.py --outdir results \
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
 | `tests/test_clair3_provenance.sh` | the Clair3 checksum file lists exactly the two Clair3 2.x files (`pileup.pt`, `full_alignment.pt`) for each documented model, is well formed with no TensorFlow files, and matches any model folder already downloaded |
 | `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
+| `Rscript tests/test_run_background.R` · `tests/test_call_class.R` | the run-level background check, on synthetic cells shaped on the published DBS (clean run, strand noise, real mixtures, injected shared contamination, controls); the Clair3 record classes (a clonal control call is kept at a recurrent-heterozygous position; only an intermediate-AF het is NA there) |
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
@@ -382,7 +428,7 @@ bin/                     executables, staged onto PATH inside each task
   make_run_samplesheet.sh  download_upstream_test_data.py
   run_fingerprint.sh  verify_runs_distinct.sh
   01_amplicon_coverage.R … 04_summary_tables.R · 06_complexity_of_infection.R
-  (+ _setup.R, _controls.R, _pipeline_paths.R)
+  (+ _setup.R, _controls.R, _pipeline_paths.R, _panel_calls.R, _run_background.R, _call_class.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
 tests/drag1_public/      public test: sample list, fetch, expected answer, checker

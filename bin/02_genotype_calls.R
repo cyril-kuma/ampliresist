@@ -10,12 +10,15 @@ local({
 })
 source(file.path(NR_BIN, "_setup.R"))
 source(file.path(NR_BIN, "_panel_calls.R"))
+source(file.path(NR_BIN, "_call_class.R"))
+source(file.path(NR_BIN, "_run_background.R"))
 
 ########### R script: per-sample genotype/haplotype calls.
 ### Panel markers are genotyped from read counts at each position (stage 12b,
 ### bin/_panel_calls.R): majority allele, a mixed flag, NA below the depth
 ### threshold. The Clair3 VCFs are still read for k13 discovery, csp/msp1 and the
-### artefact catalogue used by stage 17.
+### recurrent-heterozygous catalogue used by stage 17. The run-level background
+### check (bin/_run_background.R) says whether a run's calls can be read per sample.
 
 ##################### R script to read in BED files to check coverage
 
@@ -28,6 +31,8 @@ out_variant_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_varian
 out_variant_info2_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_variants_linked_to_metadata_intermediate_file2.csv")) # for vcf_tbl_all_varinfo2
 out_keysnp_allsamp_genotypes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_samplecols.csv")) # for keysnps_allsamps_gt
 out_panel_calls_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_panel_read_calls.csv")) # for panel_calls
+out_run_bg_positions_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_background_check.csv")) # run check, per position
+out_run_qc_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_qc.csv")) # run check, per run
 out_keysnp_allsamp_genotypes_samprows_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_haplotypes_samplerows_v2.csv")) # for snp_calls_t3
 out_k13_calls_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_k13_variant_info.csv")) # for k13_snps_allsamps_df
 out_csp_genotypes_long_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_nref_genotype_calls_long.csv")) # for vcf_tbl_all_csp
@@ -395,67 +400,45 @@ head(vcf_tbl_all_varinfo2,15)
 dim(vcf_tbl_all_varinfo2)
 
 
-### Call genotypes from the CONFIDENT HAPLOID call (CORRECTED 2026-06)
-# Pf blood-stage is haploid; Clair3 was run with --haploid_precise. A real clonal
-# mutation is emitted as homozygous-alt (GT "1" or "1/1") at AF ~1.0. The previous
-# rule (AF > 0.51) miscalled recurrent ~0.5-AF heterozygous artifacts in low-complexity
-# tracts (e.g. k13 1739 C580Y in a GT-repeat; mdr1 551 Y184F in a TA-repeat; dhps 1620
-# K540N) as mutations. We therefore call a SNP "mutant" only on a confident hom-alt
-# genotype, and flag 0/1 het calls separately as mixed/low-confidence (not counted as
-# confident mutants). Override threshold via env NANORAVE_HOM_AF if needed.
-hom_alt_gt <- c("1", "1/1", "1|1")
+### Classify each Clair3 record (k13 discovery, csp, msp1; NOT the panel markers)
+# Pf blood-stage is haploid; Clair3 was run with --haploid_precise. A clonal
+# variant is emitted as homozygous-alt (GT "1" or "1/1") at AF ~1.0, so only a
+# confident hom-alt call counts as a variant here; a 0/1 call is kept as "mixed"
+# and scored 0. Override the hom-alt AF floor with env NANORAVE_HOM_AF.
+# Panel markers are NOT classified this way: they are called from read counts
+# (see "PANEL GENOTYPES FROM READ COUNTS" below).
 hom_af_min <- as.numeric(Sys.getenv("NANORAVE_HOM_AF", unset = "0.8"))
 
 # ===========================================================================
-# EXPLICIT THREE-CLASS VARIANT RULE  (replaces the implicit "hom-alt only" rule)
+# RECURRENT-HETEROZYGOUS CATALOGUE  (formerly "artefact catalogue")
 #
-# Until now, artifact rejection happened only as a SIDE EFFECT of scoring 0/1
-# calls as wild-type. That is fragile: the recurrent ~0.5-AF miscalls (k13 C580Y,
-# mdr1 Y184F, dhps K540N/A581G) were still emitted by the caller and were one
-# rule-change away from re-entering the results as a false "90/92 artemisinin
-# resistant" finding. Make the rejection explicit, data-driven and auditable.
+# A position is catalogued when the field samples are called heterozygous there
+# in nearly every sample, at a similar AF, and homozygous in none. Haploid
+# parasites in independent infections do not share a clone ratio, so such a
+# position is not read as a per-sample genotype. What produces the pattern is NOT
+# decided here: DNA shared across the run (contamination or carry-over, which the
+# negative control should show) and a site-specific assay effect both can. Whether
+# a run carries shared DNA is the job of the run-level background check, and
+# docs/CALLABILITY.md says what each output means. The catalogue makes no claim
+# about any marker.
 #
-# The discriminator is the CROSS-SPECIMEN SPREAD of the allele fraction:
-#   * a REAL polymorphism varies between mosquitoes - present in some, absent in
-#     others, and clonal (AF ~0.9-1.0) where present;
-#   * a SYSTEMATIC ERROR appears in nearly EVERY specimen at nearly the SAME
-#     allele fraction (tight sd) - which no biological process produces.
+# Uses of the catalogue:
+#   * stage 17 leaves these positions out of its heterozygosity count;
+#   * a k13 / csp / msp1 record at these positions gets class "recurrent_het" and
+#     genotype NA only when it is a heterozygous call at intermediate AF (the
+#     recurrent pattern). Any other record there is called as anywhere else: a
+#     clonal hom-alt call is kept (a positive control's clonal k13 C580Y, GT 1,
+#     AF ~1, stays in the k13 table), a low- or high-AF record is ref.
+#   * it never masks panel markers.
 #
-# Anchored by a biological control: k13 C580Y is essentially absent from Africa
-# (Girgis 2023: none; Nkemngo 2022: none of the WHO-validated list), yet is called
-# in ~95% of specimens at AF 0.535 +/- 0.046. It CANNOT be real. That anchor
-# validates the rule, which then flags mdr1 184 and dhps 540/581 by the same
-# signature. The true C580Y in the KH2 control (GT=1, AF=0.985) is NOT flagged.
-#
-# Classes:
-#   clonal   GT in {1,1/1} & AF >= hom_af_min          -> mutant (1)
-#   mixed    GT 0/1 & AF in [mix_lo, mix_hi]           -> reported, not counted
-#                                                          (majority-consensus, as Girgis)
-#   artifact recurrent + intermediate AF + tight sd    -> NA (locus not callable)
-#   ref      otherwise                                 -> wild type (0)
+# Criteria (all required), over the field samples' Clair3 records:
+#   frac_het       >= NANORAVE_ARTEFACT_MIN_HET  (0.90)  heterozygous in nearly every call
+#   frac_specimens >= NANORAVE_ARTEFACT_MIN_FRAC (0.40)  called in many specimens
+#   AF mean within [NANORAVE_ARTEFACT_AF_LO, _AF_HI] (0.35-0.75), sd < _MAX_SD (0.10)
+#   at least NANORAVE_ARTEFACT_MIN_N (5) field specimens in the cohort
+# frac_het carries the decision: a position with homozygous calls in a real share
+# of the samples (csp 950 at mean AF 0.74, for example) is never catalogued.
 # ===========================================================================
-# The load-bearing criterion is frac_het: the fraction of specimens in which the
-# position is called HETEROZYGOUS. A real polymorphism, however common, produces
-# homozygotes -- P. falciparum is haploid in the host, so a mono-clonal infection
-# carrying the variant is 1/1. A position called 0/1 in EVERY specimen and 1/1 in
-# none is not a polymorphism; no allele frequency and no mixture of clones can
-# produce that. On this cohort the separation is absolute:
-#
-#   artefacts     frac_het = 1.000  (k13 1739, mdr1 551, dhps 1620, dhps 1742)
-#   real variants frac_het = 0.000 - 0.152  (dhfr 323/175/152, csp 902/963/1082)
-#
-# Read-level audit of mdr1 551 (bin/05_call_evidence_audit.sh) rules out every
-# technical explanation -- 7,500x depth, both alleles MAPQ 60, strand-balanced,
-# and the CLONAL control KH2 is 99.3% reference at the same position and depth.
-# The reads are real; what is not credible is the INVARIANCE: ~90 of 94 unrelated
-# mosquito infections sit at AF 0.63-0.68. Independent infections cannot share a
-# clone ratio. So the mixture is a fixed property of the assay on bloodmeal-derived
-# template (co-amplification), not of the parasites -- and the codon is not callable.
-#
-# The AF window and sd are kept as supporting conditions, but they are NOT
-# sufficient on their own: csp 950 sits at af_mean 0.739, inside the window, and
-# is a genuine homozygous variant (frac_het = 0). Without the frac_het term a real
-# variant at AF ~0.74 present in >40% of specimens would be silently masked.
 art_min_het  <- as.numeric(Sys.getenv("NANORAVE_ARTEFACT_MIN_HET",  unset = "0.90"))
 art_min_frac <- as.numeric(Sys.getenv("NANORAVE_ARTEFACT_MIN_FRAC", unset = "0.40"))
 art_af_lo    <- as.numeric(Sys.getenv("NANORAVE_ARTEFACT_AF_LO",   unset = "0.35"))
@@ -464,10 +447,10 @@ art_max_sd   <- as.numeric(Sys.getenv("NANORAVE_ARTEFACT_MAX_SD",  unset = "0.10
 art_min_n    <- as.numeric(Sys.getenv("NANORAVE_ARTEFACT_MIN_N",   unset = "5"))
 mix_lo <- 0.25; mix_hi <- 0.75
 
-# Controls are excluded from the artifact statistics: KH2's genuine C580Y (AF~1)
-# would otherwise inflate the mean and sd of that position.
+# Controls are left out of the statistics: a clonal control would pull the mean
+# and sd of a position it carries.
 # Rows with a missing snp_id come from the outer join upstream and are not real
-# positions; grouping them would create a phantom "NA" position and mask calls.
+# positions; grouping them would create a phantom "NA" position.
 field_calls <- vcf_tbl_all_varinfo2 %>%
   filter(!nr_is_control(sample_id), !is.na(snp_id), !is.na(AF))
 n_field_specimens <- dplyr::n_distinct(field_calls$sample_id)
@@ -482,44 +465,35 @@ artefact_stats <- field_calls %>%
   mutate(
     frac_specimens = n_called / max(n_field_specimens, 1),
     af_sd          = ifelse(is.na(af_sd), 0, af_sd),
+    # Column name kept for stage 17; it means "catalogued as recurrent-heterozygous".
     is_artefact    = n_field_specimens >= art_min_n &
-                     frac_het       >= art_min_het  &   # never homozygous: the load-bearing test
+                     frac_het       >= art_min_het  &
                      frac_specimens >= art_min_frac &
                      af_mean >= art_af_lo & af_mean <= art_af_hi &
                      af_sd   <  art_max_sd
   )
 
-artefact_ids <- artefact_stats$snp_id[artefact_stats$is_artefact]
-artefact_ids <- artefact_ids[!is.na(artefact_ids)]
+recurrent_ids <- artefact_stats$snp_id[artefact_stats$is_artefact]
+recurrent_ids <- recurrent_ids[!is.na(recurrent_ids)]
 
-if (length(artefact_ids) > 0) {
-  message("[stage2] artefact catalogue (Clair3 records; used by stage 17, not by the panel ",
-          "calls, which come from read counts): recurrent intermediate-AF positions ",
-          paste(artefact_ids, collapse = ", "))
+if (length(recurrent_ids) > 0) {
+  message("[stage2] recurrent-heterozygous positions (Clair3 records; left out of stage 17, ",
+          "NA for non-clonal k13/csp/msp1 records; panel calls come from read counts): ",
+          paste(recurrent_ids, collapse = ", "))
 } else {
-  message("[stage2] no systematic-artefact positions detected (cohort n=", n_field_specimens, ").")
+  message("[stage2] no recurrent-heterozygous positions (cohort n=", n_field_specimens, ").")
 }
 
-# Artefact catalogue - a first-class QC deliverable (Table T3 of the blueprint).
+# Written under its historical name: stage 17 looks for *_artefact_catalogue.csv.
 write.csv(artefact_stats %>% arrange(desc(frac_specimens)),
           file = file.path(analysis_dr_2, paste0(MinION_run_name, "_artefact_catalogue.csv")),
           row.names = FALSE)
 
 vcf_tbl_all_varinfo2 <- vcf_tbl_all_varinfo2 %>%
   mutate(
-    call_class = dplyr::case_when(
-      !is.na(snp_id) & snp_id %in% artefact_ids                ~ "artefact",
-      GT %in% hom_alt_gt & AF >= hom_af_min                    ~ "clonal",
-      GT %in% c("0/1", "0|1") & AF >= mix_lo & AF <= mix_hi     ~ "mixed",
-      TRUE                                                     ~ "ref"
-    ),
-    # Majority-consensus scoring (Girgis): only a confident clonal call is a mutant.
-    # An artefact position is NOT callable -> NA (never silently scored wild-type).
-    GT_majority = dplyr::case_when(
-      call_class == "clonal"   ~ 1,
-      call_class == "artefact" ~ NA_real_,
-      TRUE                     ~ 0
-    )
+    call_class  = nr_call_class(GT, AF, snp_id, recurrent_ids, hom_af_min = hom_af_min,
+                                mix_lo = mix_lo, mix_hi = mix_hi),
+    GT_majority = nr_class_genotype(call_class)
   )
 
 message("[stage2] call classes: ",
@@ -631,8 +605,8 @@ write.csv(snp_data_v2 %>% select(snp_id, aa_mut_name, aa_ref, aa_alt,
 # record-based fill reported mixed infections as wild type: on published DRAG1
 # data 19/374 cells, 5 with a mutant majority (reanalysis report 4). Rules are in
 # bin/_panel_calls.R. The Clair3 records above are still used for k13 discovery,
-# csp/msp1 and the artefact catalogue (stage 17); the artefact rule no longer
-# masks panel cells.
+# csp/msp1 and the recurrent-heterozygous catalogue (stage 17); that catalogue
+# never masks panel cells.
 #
 # `genotype` keeps its meaning, 1 = non-reference majority: the haplotype builder
 # below and stage 14's polarity correction both rely on it.
@@ -689,6 +663,44 @@ message("[stage2] panel calls: ", nrow(panel_calls), " sample x marker cells; ",
         min_cov_threshold, "x")
 panel_calls$masked <- NULL
 
+# ---------------------------------------------------------------------------
+# RUN-LEVEL BACKGROUND / CONTAMINATION CHECK (bin/_run_background.R)
+#
+# DNA shared by every library of a run is read as each sample's own genotype, so
+# each run is checked across its field samples before any per-sample table is
+# written. A FAIL run is masked by default (every panel cell NA, call "run failed
+# background check", counts kept); --run_background_action report keeps the calls
+# and labels them, stop ends the stage after writing the check.
+# ---------------------------------------------------------------------------
+run_bg_action <- Sys.getenv("NANORAVE_RUN_BACKGROUND_ACTION", unset = "mask")
+bg_samples <- panel_samples
+bg_samples$role <- nr_control_role(bg_samples$sample_id)
+run_bg <- nr_run_background(base_counts$counts, bg_samples,
+                            nr_amplicon_windows(file.path(resource_dir, "amplicon_gene_positions.csv")),
+                            min_depth = min_snp_dp)
+write.csv(run_bg$positions, file = out_run_bg_positions_fn, row.names = FALSE)
+write.csv(transform(run_bg$runs, action = ifelse(status == "FAIL", run_bg_action, "")),
+          file = out_run_qc_fn, row.names = FALSE)
+for (i in seq_len(nrow(run_bg$runs))) {
+  rq <- run_bg$runs[i, ]
+  msg <- sprintf("[stage2] run background check: %s %s (%d positions assessed, max share %s)%s",
+                 rq$run, rq$status, rq$n_positions_assessed, format(rq$max_share),
+                 if (nzchar(rq$reasons)) paste0(": ", rq$reasons) else "")
+  if (rq$status == "PASS") message(msg) else warning(msg, call. = FALSE, immediate. = TRUE)
+}
+failed_runs <- run_bg$runs$run[run_bg$runs$status == "FAIL"]
+if (length(failed_runs) > 0 && run_bg_action == "stop") {
+  stop("[stage2] run(s) failed the run-level background check: ",
+       paste(failed_runs, collapse = ", "), ". Their per-sample genotypes are not safe to read. ",
+       "See ", basename(out_run_qc_fn), " and ", basename(out_run_bg_positions_fn),
+       " in this task's work directory, or rerun with --run_background_action mask|report.")
+}
+panel_calls <- nr_apply_run_background(panel_calls, run_bg$runs, action = run_bg_action)
+if (length(failed_runs) > 0 && run_bg_action == "mask") {
+  message("[stage2] masked every panel call of ", paste(failed_runs, collapse = ", "),
+          " (run failed background check)")
+}
+
 # Wide table: one row per marker, one column per sample (sample-sheet order of run, barcode).
 snp_list <- snp_data_v2 %>% select(snp_id) %>% arrange(snp_id)
 keysnps_allsamps_gt <- panel_calls %>%
@@ -727,9 +739,10 @@ col_ord3 <- c("sample_id",
               "genotype")
 
 # k13
-# CORRECTED 2026-06: only confident hom-alt (genotype==1) k13 variants are eligible to
-# flag artemisinin resistance. This rejects the recurrent het C580Y artifact (k13 1739
-# in a GT microsatellite, AF~0.5) while retaining true hom-alt calls (e.g. KH2 control).
+# Only confident hom-alt (genotype==1, class "clonal") k13 variants are eligible to
+# flag artemisinin resistance. Heterozygous records are left out, and so are records
+# at recurrent-heterozygous positions only when they are intermediate-AF heterozygous
+# calls, so a positive control's clonal C580Y is kept (see _call_class.R).
 vcf_tbl_all_k13 <- vcf_tbl_all_varinfo2 %>%
   filter(Gene=="k13") %>%
   filter(genotype==1) %>%
@@ -1067,8 +1080,8 @@ snp_calls_t2 %>% filter(dhfr_haplotype=="Other")
 #
 # ---------------------------------------------------------------------------
 # dhps codon 581 (dhps_1742_CG), like every other panel marker, is genotyped from
-# read counts (see "PANEL GENOTYPES FROM READ COUNTS" above) and the artefact rule
-# no longer masks it. The haplotype below therefore uses the observed 581 call.
+# read counts (see "PANEL GENOTYPES FROM READ COUNTS" above) and the
+# recurrent-heterozygous catalogue does not mask it. The haplotype below therefore uses the observed 581 call.
 # A specimen with no call at any of the five codons (below the depth threshold)
 # gets NA for that codon and so an NA haplotype; nothing is assumed to be reference.
 # (Before the read-count change this codon was masked and taken as 581A for
@@ -1211,6 +1224,14 @@ k13_snps_who_artr <- k13_snps_allsamps_df %>%
 k13_resistant_samples <- unique(k13_snps_who_artr$sample_id)
 snp_calls_t3$ART <- ifelse(snp_calls_t3$sample_id %in% k13_resistant_samples, "R", "S")
 
+# Run background verdict on every per-sample table. Under "mask" a FAIL run's ART
+# call is NA too: its k13 records come from the same shared-DNA libraries.
+run_bg_of <- function(ids) run_bg$runs$status[match(panel_samples$run[match(ids, panel_samples$sample_id)],
+                                                    run_bg$runs$run)]
+snp_calls_t3$run_background <- run_bg_of(snp_calls_t3$sample_id)
+if (run_bg_action == "mask") snp_calls_t3$ART[snp_calls_t3$run_background %in% "FAIL"] <- NA
+k13_snps_allsamps_df$run_background <- run_bg_of(k13_snps_allsamps_df$sample_id)
+
 
 
 # Check it out
@@ -1296,5 +1317,6 @@ write.csv(snp_calls_t3, file=out_keysnp_allsamp_genotypes_samprows_fn, row.names
 write.csv(k13_snps_allsamps_df, file=out_k13_calls_info_fn, row.names=FALSE)
 
 # csp nref genotypes
+vcf_tbl_all_csp$run_background <- run_bg_of(vcf_tbl_all_csp$sample_id)
 write.csv(vcf_tbl_all_csp, file=out_csp_genotypes_long_fn, row.names=FALSE)
 write.csv(csp_samp_calls, file=out_csp_genotypes_samps_fn, row.names=FALSE)

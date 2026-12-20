@@ -17,6 +17,47 @@
 - `containers/build_images.sh` takes `PLATFORM=<platform>` to build one platform
   (for Linux Docker Engine without emulation).
 
+## Unreleased: run-level background check (2026-12)
+
+### Added
+
+- **Run-level background / contamination check** in stage 13
+  (`bin/_run_background.R`, `tests/test_run_background.R`). Each run is checked for
+  one allele pattern shared by its field samples: both of the two most common
+  bases at >= 5% on each strand in >= 80% of at least 5 eligible field samples,
+  anywhere in the crt, dhfr, dhps, mdr1 or k13 amplicon window. A run is `PASS`,
+  `FAIL` or `NOT_ASSESSABLE`; the negative control and positive controls are
+  reported as evidence. Outputs `*_run_qc.csv` and `*_run_background_check.csv`,
+  and a `run_background` column on the per-sample tables. Set on published DRAG1
+  data: the clean run peaks at a share of 0.23, synthetic shared contamination is
+  flagged from about 8%.
+- **`--run_background_action`** (`mask` default, `report`, `stop`): a failing run's
+  panel calls become NA with call `run failed background check`.
+- `tests/validate_cohort.py` fails on a `FAIL` run, and takes
+  `--expect-control-call SAMPLE_ID:AA_MUT` for a control whose expected k13 call is
+  known (opt-in: the identity of `PC` is not confirmed). Workbook cells are trimmed.
+
+### Fixed
+
+- **A positive control's clonal k13 C580Y is no longer masked.** The
+  recurrent-heterozygous catalogue (formerly "artefact catalogue") masked every
+  Clair3 record at a catalogued position, controls included; now only a
+  heterozygous call at intermediate AF (0.25-0.75) is NA there, and a clonal hom-alt
+  call keeps class `clonal` (`bin/_call_class.R`, `tests/test_call_class.R`).
+- **Stage 14 warns when a failed run was not masked** (`--run_background_action
+  report`): the warning names the runs, whose calls feed the frequency, haplotype
+  and GRC tables unmasked.
+- **Stage 14 no longer reports a broken join when every run was masked** by the
+  background check; it writes NA frequencies with a warning.
+
+### Changed
+
+- `docs/CALLABILITY.md` is rewritten for any run: per-cell callability, the
+  run-level check, the recurrent-heterozygous catalogue and the evidence audit. It
+  and the code comments no longer state that any marker is an artefact; the
+  Clair3 class `artefact` is now `recurrent_het` (file and column names kept for
+  stage 17).
+
 ## Unreleased: fix/read-count-genotyping (2026-12)
 
 ### Fixed
@@ -104,7 +145,8 @@
 ### Changed
 
 - The artefact rule no longer masks panel cells. Its catalogue is still written,
-  for stage 17. A run-level background/contamination check is to replace it.
+  for stage 17. The run-level background/contamination check (see the newer
+  "run-level background check" section) now covers shared DNA.
 - A sample_id on more than one (run, barcode) now stops stage 13 instead of
   being merged silently.
 

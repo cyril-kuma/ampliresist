@@ -2,9 +2,9 @@
 //
 // P. falciparum is haploid in the host, so a heterozygous call means more than
 // one clone. Complexity is therefore read from within-sample heterozygosity
-// across the amplicon panel, EXCLUDING the systematic-artefact positions --
-// those are het in ~100% of specimens and would classify the whole cohort as
-// polyclonal (see docs/CALLABILITY.md).
+// across the amplicon panel, EXCLUDING the recurrent-heterozygous positions
+// catalogued by stage 13 -- those are het in nearly every specimen and would
+// classify the whole cohort as polyclonal (see docs/CALLABILITY.md).
 //
 // msp1, the canonical COI marker, is unavailable: it carries zero reads in every
 // specimen. The amplicon was never generated.
@@ -38,11 +38,15 @@ process COMPLEXITY_OF_INFECTION {
         exit 1
     fi
 
+    # Stage 13's run-level background verdict, to label samples of a failing run.
+    run_qc=\$(find -L ${genotype_calls} -name '*_run_qc.csv' | head -1)
+
     06_complexity_of_infection.R \\
         "\$per_call_list" \\
         "\$catalogue" \\
         "${params.min_cov}" \\
-        05_complexity/complexity_of_infection.tsv
+        05_complexity/complexity_of_infection.tsv \\
+        "\$run_qc"
     """
 
     stub:

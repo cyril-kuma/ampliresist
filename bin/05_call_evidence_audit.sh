@@ -4,11 +4,11 @@
 #
 # Read-level evidence for a position the pipeline reported as NOT CALLABLE.
 #
-# The artefact rule (bin/02_genotype_calls.R) masks a position on a *statistical*
-# signature: called heterozygous in ~every specimen and never homozygous. That is
-# enough to refuse to report a frequency, but it is not enough to write in a
-# thesis. This script produces the read-level evidence that says WHY, by
-# discriminating the four mechanisms that could produce a spurious call:
+# The recurrent-heterozygous catalogue (bin/02_genotype_calls.R) lists a position
+# on a *statistical* signature: called heterozygous in ~every specimen and never
+# homozygous. That is enough to set a Clair3 call there to NA, but it is not enough
+# to write in a thesis. This script produces the read-level evidence that says WHY,
+# by discriminating the four mechanisms that could produce a spurious call:
 #
 #   1. insufficient depth        -> DP at the position
 #   2. mismapping / paralogy     -> MAPQ and strand balance, PER ALLELE
@@ -17,8 +17,10 @@
 #   4. genuine mixed infection   -> allele fraction should VARY across specimens
 #
 # A position that survives 1-3 with clean reads but shows an invariant allele
-# fraction across unrelated infections is a fixed-stoichiometry co-amplification,
-# not biology. That is the finding for mdr1 Y184F (see docs/CALLABILITY.md).
+# fraction across unrelated infections is not a per-sample genotype. The script
+# does not say where the second template comes from: shared DNA across the run
+# (contamination or carry-over; check the negative control) and co-amplification
+# are both consistent with it (see docs/CALLABILITY.md).
 #
 # Usage:
 #   bin/05_call_evidence_audit.sh <gene> <pos> <bam_dir> <control_barcode> [n_field]
@@ -91,5 +93,6 @@ done
 echo
 echo "Interpretation: depth rules out (1); per-allele MAPQ and strand balance rule"
 echo "out (2); a clean clonal control rules out (3); an invariant allele fraction"
-echo "across field specimens rules out (4) -- leaving co-amplification of a second"
-echo "template as the only mechanism consistent with all four observations."
+echo "across field specimens rules out (4). What remains is a second template at a"
+echo "fixed share in every specimen: check the negative control and the run-level"
+echo "background check before reading these calls per sample."

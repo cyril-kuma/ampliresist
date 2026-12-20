@@ -1,137 +1,178 @@
-# Callability: why four positions are reported NOT CALLABLE
+# Callability: when a call can be read, per sample and per run
 
-> **Correction (2026-12).** The explanation below is out of date. A later read-level
-> reanalysis of the same flowcell found that **every** barcode, including the
-> negative control and qPCR-negative samples, carried the same mixture at these
-> positions (for example mdr1 551 T at 0.63–0.69 across 86 other barcodes). The
-> signal is therefore DNA shared across the run, most likely contamination or
-> amplicon carry-over, and not a property of the assay on bloodmeal material.
-> On published DRAG1 dried-blood-spot data, mdr1 Y184F is real and callable.
->
-> What still holds: those calls must not be reported as sample genotypes. What
-> changes: the problem is run contamination, which a run-level background check
-> against the negative control should catch, not a fixed list of masked positions.
-> Panel genotyping now reads base counts (stage 12b) and the `frac_het` artefact
-> rule no longer masks panel cells (it still writes the artefact catalogue used by
-> stage 17). This document and that rule are still to be rewritten together, with a
-> run-level background/contamination check in their place; until then, treat the
-> text below as the record of the original reasoning, not as current behaviour.
+A genotype is only worth reporting when the reads behind it belong to that sample.
+This document gives the rules for that at three levels:
+- one cell (sample × marker);
+- one run;
+- the Clair3 records outside the read-count panel.
 
-`mdr1 Y184F`, `k13 C580Y`, `dhps K540N`, and `dhps A581G` are reported as
-**NOT CALLABLE** rather than as frequencies. This document is the evidence for
-that decision.
+It also covers what each output means. It makes **no claim about whether any
+marker is real**: the checks report cells and runs, never a marker.
 
-It matters because the alternative — reporting them — would have been *wrong in
-the confident direction*. `mdr1 Y184F` in particular is a real, common West
-African mutation (~50–80% in the region), so a spurious call at 65% would have
-looked entirely plausible and would have passed review.
+## 1. One cell: panel markers called from read counts
 
-Reproduce with:
+Each panel marker is called from the bases the reads carry at the position, as
+counted by stage 12b (`bin/_panel_calls.R`). A cell is:
 
-```bash
-bin/05_call_evidence_audit.sh mdr1 551 work/ barcode95 6
-```
+| call | when |
+|---|---|
+| `not callable` (NA) | depth below `--min_cov`, or the gene's amplicon below `--min_cov` in stage 12 |
+| `no majority allele` (NA) | neither REF nor ALT holds at least half of the reads |
+| `resistant` / `sensitive` | the majority allele, with polarity applied (dhps A437G: 3D7 carries the mutant) |
+| `mixed, ... majority` | as above, plus the mixed flag (`--mixed_rule`; see README, *Mixed calls*) |
+| `run failed background check` (NA) | the cell's run failed the run-level check below (`--run_background_action mask`) |
 
-## The statistical signature
+An NA is never filled in as wild type. Stage 14 counts a marker's denominator
+from the cells that have a call.
 
-The artefact rule (`bin/02_genotype_calls.R`) keys on **`frac_het`** — the
-fraction of specimens in which a position is called heterozygous. *P. falciparum*
-is haploid in the human host, so a mono-clonal infection carrying a variant is
-`1/1`. Any real polymorphism, at any frequency, therefore produces homozygotes.
+## 2. One run: the background / contamination check
 
-On this cohort the separation is absolute:
+### Why
 
-| position | marker | af_mean | af_sd | **frac_het** | verdict |
-|---|---|---|---|---|---|
-| `mdr1_551_AT`  | Y184F | 0.655 | 0.030 | **1.000** | artefact |
-| `k13_1739_GA`  | C580Y | 0.536 | 0.046 | **1.000** | artefact |
-| `dhps_1620_AT` | K540N | 0.541 | 0.062 | **1.000** | artefact |
-| `dhps_1742_CG` | A581G | 0.529 | 0.059 | **1.000** | artefact |
-| `dhfr_323_GA`  | S108N | 0.886 | 0.069 | 0.079 | real |
-| `dhfr_175_TC`  | C59R  | 0.824 | 0.064 | 0.086 | real |
-| `csp_902_GA`   | —     | 0.947 | 0.034 | 0.000 | real |
+Read counts are honest about the reads, not about where the reads came from.
+DNA that reaches every library of a run is read as part of each sample's own
+genotype. Contamination, amplicon carry-over or reagent DNA all do this.
 
-A position called `0/1` in **every** specimen and `1/1` in **none** is not a
-polymorphism. No allele frequency and no mixture of clones can produce that.
+Such DNA shows up as the same second allele at a similar share in nearly every
+sample. That is enough to:
+- move majority calls;
+- raise the mixed flag everywhere at once.
 
-The k13 result anchors the rule independently: `C580Y` is essentially **absent
-from Africa**, so 413 specimens carrying it at AF 0.536 ± 0.046 cannot be real,
-whatever the reads say.
+No per-sample rule can see it: inside one sample it looks exactly like a mixed
+infection. Across samples it does not. Independent infections do not share a
+clone ratio, and a real polymorphism, however common, leaves most carriers
+clonal. So the check (`bin/_run_background.R`, run in stage 13) looks across
+each run's field samples before any per-sample table is written.
 
-## Ruling out the technical explanations
+### The rule
 
-The statistical signature justifies refusing to report a frequency. It does not
-say *why*. Four mechanisms could produce a spurious call; the read-level audit
-excludes all four for `mdr1 551`.
+Each run (`ont_multiplex_group`) is checked on its own. Pooled cohorts don't mix
+flowcells.
 
-**1. Insufficient depth — no.** Depth at the position is 5,000–10,000×. The
-amplicon is uniformly covered from ~220–600 bp. This was never a coverage
-problem, which is why lowering `min_cov` would not have recovered it.
+| step | rule |
+|---|---|
+| positions | every position inside the amplicon window (`assets/resources/amplicon_gene_positions.csv`) of **crt, dhfr, dhps, mdr1 and k13** |
+| eligible barcode | a field sample with depth ≥ `--min_cov` and **≥ 20 reads on each strand** at the position |
+| assessed position | at least **5** eligible field barcodes |
+| carries the pattern | **both** of the position's two most common bases (summed over the eligible barcodes) hold **≥ 5% of the reads on the forward strand and on the reverse strand** |
+| flagged position | **≥ 80%** of the eligible field barcodes carry it |
+| run status | `FAIL` if any position is flagged; `NOT_ASSESSABLE` if no position could be assessed; `PASS` otherwise |
 
-**2. Mismapping or paralogy — no.** Split by the base each read carries, *both*
-alleles are equally well supported:
+Why each part is there:
+- **Both strands.** ONT sequencing noise in some sequence contexts sits almost all on one strand. On published DRAG1 data, dhfr C59R carries about 1% of the other base on forward reads and about 14% on reverse reads in every sample. Shared DNA shows on both strands.
+- **Both bases.** A contaminant may be the majority base in every sample. Asking that both of the two most common bases are present keeps it visible at any share between 5% and 95%.
+- **The amplicon window.** Primer ends carry run-wide mixed bases that are not template.
+- **No csp or msp1.** The csp repeat region has strand-balanced intermediate patterns in most samples of a clean run, and msp1 is not amplified.
+- **5 barcodes.** Fewer cannot show sharing. Such a run is `NOT_ASSESSABLE`, which is never reported as a pass.
 
-```
-field barcode47   depth=10008
-    base A  n=3385  (33.8%)  meanMAPQ=60.0  MAPQ0=0  minus-strand=54.8%
-    base T  n=6576  (65.7%)  meanMAPQ=60.0  MAPQ0=0  minus-strand=53.6%
-```
+### Controls
 
-MAPQ 60, zero MAPQ-0 reads, balanced strands, on both alleles. If the alternate
-allele were mismapped noise, its reads would be MAPQ 0 or strand-skewed while the
-reference reads stayed clean. They are not. A MAPQ filter would remove nothing.
+Controls are read by name from `assets/resources/control_ids.txt`. `NC` is the
+negative control; any other control id is treated as a positive control.
+Controls are never field barcodes: they don't count towards the share.
 
-**3. Basecaller / sequence-context error — no.** Position 551 sits in a TA
-dinucleotide repeat (`TTTA·TATAT·TTGGT`), which is exactly the context where ONT
-errs. But the **clonal control settles it**: `Control_KH2` is a cultured lab line
-— a single genome, which *cannot* be heterozygous.
+- **Negative control (evidence).**
+  - At each reported position, its reads of each of the two bases are given. All of the run's NCs are summed.
+  - At a flagged position, an NC with **≥ 10 reads** of either base *carries the shared allele*. This is named as a reason for the failure.
+  - Either base counts because the field samples cannot tell which base is the shared DNA, and a clean negative control holds no *P. falciparum* reads at all.
+  - An NC that reaches `--min_cov` at any scanned position is reported.
+  - A run with no NC is reported as such. That alone does not fail a run.
+- **Positive control (evidence only).**
+  - Its fraction of each base at the reported positions is given.
+  - A clean positive control at a flagged position says the chemistry works there, so the shared allele is in the sample libraries.
+  - A positive control never clears a run.
 
-```
-control KH2       depth=5037
-    base A  n=5003  (99.3%)  meanMAPQ=59.9  MAPQ0=0  minus-strand=56.9%
-```
+### What a failing run does
 
-99.3% reference, 0.5% noise, at the same position, same depth, same context, same
-flowcell. The chemistry, the basecaller and the aligner all work correctly here.
+`--run_background_action` sets it:
 
-**4. Genuine mixed infection — no.** This is the last refuge, and the one the
-invariance kills. Mixed-clone infections are normal in mosquito bloodmeals, but
-the clone *ratio* is a property of the individual infection and varies freely.
-Observed across ~94 unrelated mosquitoes:
+| action | effect |
+|---|---|
+| `mask` (default) | every panel cell of the run gets `genotype`, `resistant` and `mixed` = NA and `call` = `run failed background check`. Read counts are kept. Haplotypes, drug flags and stage 14 frequencies leave the run out, and its ART flag is NA. Other runs of a pooled cohort are unaffected. If every run is masked, stage 14 writes NA frequencies with a warning instead of stopping. |
+| `report` | calls are kept and labelled by the `run_background` column. Stage 14 logs a warning naming each such failed run: its calls feed the frequency, haplotype and GRC tables unmasked (those tables have no `run_background` column) |
+| `stop` | stage 13 ends with an error naming the run and positions |
 
-```
-AF  0.63 ██████████   0.64 █████████████████████████   0.65 ██████████████████████████████████
-    0.66 ████████████████████   0.67 ███████   0.68 ███████   0.80 ███
-```
+These outputs carry a `run_background` column: the panel read calls, the
+sample-row haplotype table, the k13 and csp tables, and stage 17's complexity of
+infection. k13, csp and complexity rows of a failing run are labelled, not masked.
+The wide `*_genotype_calls_samplecols.csv` has no such column: under `mask` its
+cells for a failing run are NA, under `report` they are the calls, so read it with
+`*_run_qc.csv`. `tests/validate_cohort.py` fails on any `FAIL` run.
 
-~90 of 94 independent infections fall in a 0.05-wide band around 0.65. Unrelated
-infections, acquired from different humans at different times, cannot share a
-clone ratio. Whatever produces this is a property of the **assay**, not of the
-parasites.
+### Outputs (`04_resistance/02_genotype_calls/`)
 
-## Conclusion
+- **`*_run_qc.csv`**: one row per run, with these columns:
+  - `status` and `reasons`;
+  - `n_field`, `n_positions_assessed`, `n_flagged`, `flagged_positions` and `max_share`, the highest share at any position (how close a passing run came);
+  - negative-control columns: `n_negative_controls`, `nc_max_depth`, `nc_reaches_min_depth` and `nc_carries_shared`;
+  - `n_positive_controls`, and the `action` taken.
+- **`*_run_background_check.csv`**: one row per assessed position where at least one barcode carries the pattern. Columns:
+  - the two bases;
+  - `n_eligible`, `n_carrying`, `share`, `median_minor_frac` and `flagged`;
+  - the negative-control reads of each base and `nc_carries`;
+  - the positive-control depth and fraction.
 
-The reads are real, high-quality and uniquely mapped; the clonal control is
-clean; the allele fraction is invariant across independent infections. The only
-mechanism consistent with all four observations is **co-amplification of a second
-template at fixed stoichiometry** in bloodmeal-derived material — present in field
-extractions, absent from cultured control DNA.
+### How the defaults were set, and the limits
 
-The correct output is therefore `NA`, not a genotype. Reporting 65% would have
-been a fabricated allele frequency for a mutation that is genuinely common in
-Ghana, which is precisely the kind of plausible-looking error that survives peer
-review.
+The thresholds were set on published DRAG1 data (Girgis et al. 2023, 22 dried
+blood spots, ONT R10.4.1), which has no controls:
+- **The clean run.** The highest share at any scanned position is 0.23: real mixtures at mdr1 551.
+- **Synthetic contamination.** One base was added to every sample at a known fraction, strand-balanced, with ±15% variation between samples. At 3% the run passes. From about 8% it is flagged at every position where few samples already carry the added base.
 
-**Sanger sequencing was considered and is not the right instrument.** It would
-tell us the consensus base in ~20 specimens, but it cannot distinguish a 65%
-co-amplified template from a 65% minor clone — Sanger reads the same mixed
-trace. The discriminating evidence is the clonal control and the cross-specimen
-invariance, both of which are already in hand at 10,000× depth. What *would*
-resolve the mechanism is a primer/BLAST audit of the `mdr1` amplicon against the
-*P. falciparum* and *Anopheles* genomes to identify the second template.
+For comparison, the default 10% pooled mixed flag already marks about 70% of
+samples at 10% shared contamination.
 
-## What this does not affect
+Limits:
+- **Shared DNA is only visible where it differs from the samples.** At a position where many samples already carry the contaminant's allele as their majority, those samples look clean. On the published run that is mdr1 551 and dhps 1306, where about 40% do. Such a position cannot reach the 80% share. Another position where the contaminant differs usually can.
+- **Contamination below about 5% of the reads is not detected.**
+- **csp is not checked.**
+- **The calibration is one clean published run plus synthetic contamination**, not a lab dilution series. A run with real index cross-talk, a lab dilution series and negative controls with known content are what would test it further.
 
-The SP conclusion does not depend on any masked codon. The quintuple/sextuple
-genotype hinges on **`dhps K540E` at codon 1618** — a *different* position from
-the 1620 artefact — which is genuinely callable and genuinely **0/413**.
+## 3. Clair3 records outside the panel: the recurrent-heterozygous catalogue
+
+kelch13 discovery, csp and msp1 still come from Clair3 records. Stage 13 lists
+positions where the field samples are called heterozygous in nearly every
+sample, at a similar AF, and homozygous in none. The file is still named
+`*_artefact_catalogue.csv`; the `is_artefact` column is kept for stage 17.
+
+The criteria are:
+- heterozygous in ≥ 90% of calls;
+- called in ≥ 40% of field samples;
+- mean AF 0.35–0.75 with sd < 0.10;
+- at least 5 field samples in the cohort.
+
+The thresholds can be overridden with the `NANORAVE_ARTEFACT_*` environment
+variables.
+
+It is used in two places:
+- Stage 17 leaves these positions out of its heterozygosity count, so they don't classify every sample as polygenomic.
+- At these positions a k13/csp/msp1 record has class `recurrent_het` and genotype NA only when it is a heterozygous call (0/1 or 0|1) at intermediate AF (0.25–0.75), the recurrent pattern itself. Any other record there is called as anywhere else: a clonal hom-alt call (GT 1, AF ≥ 0.8) stays `clonal`, and a low- or high-AF record is `ref` (`bin/_call_class.R`).
+
+It never masks panel markers.
+
+The catalogue records a pattern, not its cause. The same pattern can come from:
+- shared DNA across the run, which the run-level check and the negative control address;
+- a site-specific assay effect.
+
+To tell these apart, read the evidence below.
+
+## 4. Read-level evidence for one position
+
+`bin/05_call_evidence_audit.sh <gene> <pos> <bam_dir> <control_barcode> [n_field]`
+prints, for a clonal control and for field samples:
+- depth;
+- per-allele MAPQ;
+- strand balance.
+
+It separates four things:
+
+| evidence | rules out |
+|---|---|
+| depth | too few reads |
+| per-allele MAPQ and strand balance | mismapping, strand-specific noise |
+| a clean clonal control | a basecalling or alignment problem at the site |
+| an allele fraction that varies between samples | (or, if it does not vary, points to a second template in every library) |
+
+A fixed fraction in every library, with clean reads and a clean clonal control,
+is what shared DNA looks like. Check the run's negative control and
+`*_run_qc.csv` before reading those calls per sample.

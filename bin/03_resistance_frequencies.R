@@ -9,6 +9,7 @@ local({
   assign("NR_BIN", dirname(normalizePath(f[1])), envir = .GlobalEnv)
 })
 source(file.path(NR_BIN, "_setup.R"))
+source(file.path(NR_BIN, "_run_background.R"))
 
 ############### R script for combined analysis of drug resistance genotypes for VB + DBS samples
 ### Clair3
@@ -587,7 +588,7 @@ dr_freq_table$n_callable <- vapply(
 dr_freq_table$callable <- ifelse(is.na(dr_freq_table$n_callable) | dr_freq_table$n_callable == 0,
                                  "not_callable", "callable")
 if (any(dr_freq_table$callable == "not_callable")) {
-  message("[stage3] markers reported as NOT CALLABLE (artefact-masked or no coverage): ",
+  message("[stage3] markers reported as NOT CALLABLE (no callable sample: no coverage, or masked by the run background check): ",
           paste(unique(dr_freq_table$Mutation[dr_freq_table$callable == "not_callable"]),
                 collapse = ", "))
 }
@@ -597,10 +598,27 @@ if (any(dr_freq_table$callable == "not_callable")) {
 # guard the stage writes a full table of n_callable = 0 / freq = NA and the
 # pipeline exits 0, which is how a silent column-ordering bug shipped a complete
 # set of empty results.
-if (all(is.na(dr_freq_table$n_callable)) || sum(dr_freq_table$n_callable, na.rm = TRUE) == 0) {
+# Exception: every run failed stage 13's run-level background check and was
+# masked. Then "nothing callable" is the result, not a broken join.
+run_qc_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_qc.csv"))
+run_qc <- if (file.exists(run_qc_fn)) read.csv(run_qc_fn, stringsAsFactors = FALSE) else NULL
+all_runs_masked <- !is.null(run_qc) && nrow(run_qc) > 0 &&
+  all(run_qc$status == "FAIL" & run_qc$action == "mask")
+if (all_runs_masked) {
+  warning("[stage3] every run failed the run-level background check and was masked (",
+          paste(run_qc$run, collapse = ", "), "): no marker is callable, so every frequency is ",
+          "NA. See ", basename(run_qc_fn), ".", call. = FALSE, immediate. = TRUE)
+} else if (all(is.na(dr_freq_table$n_callable)) || sum(dr_freq_table$n_callable, na.rm = TRUE) == 0) {
   stop("[stage3] every marker has n_callable = 0. Coverage/genotype/sample-sheet ",
        "joins have failed upstream - refusing to write an empty frequency table. ",
        "Check that stage 1's coverage table has real sample_ids.")
+}
+unmasked_failed <- nr_unmasked_failed_runs(run_qc)
+if (length(unmasked_failed) > 0) {
+  warning("[stage3] run(s) ", paste(unmasked_failed, collapse = ", "), " failed the run-level ",
+          "background check and were not masked (--run_background_action report): their calls ",
+          "feed the frequency, haplotype and GRC tables unmasked. See ", basename(run_qc_fn), ".",
+          call. = FALSE, immediate. = TRUE)
 }
 dr_freq_table$n_total    <- nrow(geno_meta_all)
 
