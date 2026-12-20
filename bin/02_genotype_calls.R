@@ -424,11 +424,11 @@ hom_af_min <- as.numeric(Sys.getenv("NANORAVE_HOM_AF", unset = "0.8"))
 #
 # Uses of the catalogue:
 #   * stage 17 leaves these positions out of its heterozygosity count;
-#   * k13 / csp / msp1 records at these positions get class "recurrent_het" and
-#     genotype NA, EXCEPT a clonal hom-alt call, which is kept: a control (or a
-#     sample) that is clonal at the position is not what the catalogue describes.
-#     Masking it would drop a positive control's clonal k13 C580Y (GT 1, AF ~1)
-#     from the k13 table whenever the field samples are heterozygous there.
+#   * a k13 / csp / msp1 record at these positions gets class "recurrent_het" and
+#     genotype NA only when it is a heterozygous call at intermediate AF (the
+#     recurrent pattern). Any other record there is called as anywhere else: a
+#     clonal hom-alt call is kept (a positive control's clonal k13 C580Y, GT 1,
+#     AF ~1, stays in the k13 table), a low- or high-AF record is ref.
 #   * it never masks panel markers.
 #
 # Criteria (all required), over the field samples' Clair3 records:
@@ -741,8 +741,8 @@ col_ord3 <- c("sample_id",
 # k13
 # Only confident hom-alt (genotype==1, class "clonal") k13 variants are eligible to
 # flag artemisinin resistance. Heterozygous records are left out, and so are records
-# at recurrent-heterozygous positions unless they are clonal, so a positive control's
-# clonal C580Y is kept (see _call_class.R).
+# at recurrent-heterozygous positions only when they are intermediate-AF heterozygous
+# calls, so a positive control's clonal C580Y is kept (see _call_class.R).
 vcf_tbl_all_k13 <- vcf_tbl_all_varinfo2 %>%
   filter(Gene=="k13") %>%
   filter(genotype==1) %>%

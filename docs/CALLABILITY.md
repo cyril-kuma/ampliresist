@@ -89,7 +89,7 @@ Controls are never field barcodes: they don't count towards the share.
 | action | effect |
 |---|---|
 | `mask` (default) | every panel cell of the run gets `genotype`, `resistant` and `mixed` = NA and `call` = `run failed background check`. Read counts are kept. Haplotypes, drug flags and stage 14 frequencies leave the run out, and its ART flag is NA. Other runs of a pooled cohort are unaffected. If every run is masked, stage 14 writes NA frequencies with a warning instead of stopping. |
-| `report` | calls are kept and labelled by the `run_background` column |
+| `report` | calls are kept and labelled by the `run_background` column. Stage 14 logs a warning naming each such failed run: its calls feed the frequency, haplotype and GRC tables unmasked (those tables have no `run_background` column) |
 | `stop` | stage 13 ends with an error naming the run and positions |
 
 These outputs carry a `run_background` column: the panel read calls, the
@@ -146,7 +146,7 @@ variables.
 
 It is used in two places:
 - Stage 17 leaves these positions out of its heterozygosity count, so they don't classify every sample as polygenomic.
-- At these positions a non-clonal k13/csp/msp1 record has class `recurrent_het` and genotype NA. A clonal hom-alt call (GT 1, AF ≥ 0.8) keeps class `clonal`: a control or sample that is clonal there is not what the catalogue describes (`bin/_call_class.R`).
+- At these positions a k13/csp/msp1 record has class `recurrent_het` and genotype NA only when it is a heterozygous call (0/1 or 0|1) at intermediate AF (0.25–0.75), the recurrent pattern itself. Any other record there is called as anywhere else: a clonal hom-alt call (GT 1, AF ≥ 0.8) stays `clonal`, and a low- or high-AF record is `ref` (`bin/_call_class.R`).
 
 It never masks panel markers.
 

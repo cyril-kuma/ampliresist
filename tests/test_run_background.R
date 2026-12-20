@@ -155,5 +155,17 @@ check("report: calls kept, labelled",            c(rp2$genotype, rp2$run_backgro
 err <- tryCatch(nr_apply_run_background(calls, rp$runs, "ignore"), error = function(e) conditionMessage(e))
 check("unknown action stops",                    is.character(err) && grepl("run_background_action", err), TRUE)
 
+# --- stage 14: failed runs that were not masked ----------------------------------------
+qc <- data.frame(run = c("R1", "R2", "R3", "R4"),
+                 status = c("FAIL", "FAIL", "PASS", "NOT_ASSESSABLE"),
+                 action = c("report", "mask", "", ""), stringsAsFactors = FALSE)
+check("unmasked failed runs: FAIL under report only", nr_unmasked_failed_runs(qc), "R1")
+check("all FAIL runs masked: none",                   nr_unmasked_failed_runs(qc[2:4, ]), character())
+check("run_qc.csv round trip (empty actions read as NA)",
+      nr_unmasked_failed_runs(data.frame(run = c("R1", "R3"), status = c("FAIL", "PASS"),
+                                         action = c("report", NA))), "R1")
+check("no run_qc: none",                              nr_unmasked_failed_runs(NULL), character())
+check("empty run_qc: none",                           nr_unmasked_failed_runs(qc[0, ]), character())
+
 if (fails > 0) { cat(fails, "check(s) failed\n"); quit(status = 1) }
 cat("all checks passed\n")

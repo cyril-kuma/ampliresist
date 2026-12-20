@@ -170,6 +170,14 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
   list(positions = positions, runs = runs)
 }
 
+# Names of the runs that failed the check and were NOT masked (action "report"), whose
+# calls therefore feed the frequency, haplotype and GRC tables. `run_qc` is the
+# *_run_qc.csv table (columns run, status, action); NULL or empty gives character(0).
+nr_unmasked_failed_runs <- function(run_qc) {
+  if (is.null(run_qc) || nrow(run_qc) == 0) return(character())
+  as.character(run_qc$run[run_qc$status %in% "FAIL" & !run_qc$action %in% "mask"])
+}
+
 # Apply a run verdict to the panel calls. "mask" (default): every panel cell of a
 # FAIL run loses its genotype, resistance and mixed flag (counts are kept) and its
 # call reads "run failed background check". "report": calls are kept, labelled by

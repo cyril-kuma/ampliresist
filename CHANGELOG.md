@@ -41,8 +41,12 @@
 
 - **A positive control's clonal k13 C580Y is no longer masked.** The
   recurrent-heterozygous catalogue (formerly "artefact catalogue") masked every
-  Clair3 record at a catalogued position, controls included; a clonal hom-alt call
-  now keeps class `clonal` (`bin/_call_class.R`, `tests/test_call_class.R`).
+  Clair3 record at a catalogued position, controls included; now only a
+  heterozygous call at intermediate AF (0.25-0.75) is NA there, and a clonal hom-alt
+  call keeps class `clonal` (`bin/_call_class.R`, `tests/test_call_class.R`).
+- **Stage 14 warns when a failed run was not masked** (`--run_background_action
+  report`): the warning names the runs, whose calls feed the frequency, haplotype
+  and GRC tables unmasked.
 - **Stage 14 no longer reports a broken join when every run was masked** by the
   background check; it writes NA frequencies with a warning.
 

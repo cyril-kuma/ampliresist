@@ -9,6 +9,7 @@ local({
   assign("NR_BIN", dirname(normalizePath(f[1])), envir = .GlobalEnv)
 })
 source(file.path(NR_BIN, "_setup.R"))
+source(file.path(NR_BIN, "_run_background.R"))
 
 ############### R script for combined analysis of drug resistance genotypes for VB + DBS samples
 ### Clair3
@@ -611,6 +612,13 @@ if (all_runs_masked) {
   stop("[stage3] every marker has n_callable = 0. Coverage/genotype/sample-sheet ",
        "joins have failed upstream - refusing to write an empty frequency table. ",
        "Check that stage 1's coverage table has real sample_ids.")
+}
+unmasked_failed <- nr_unmasked_failed_runs(run_qc)
+if (length(unmasked_failed) > 0) {
+  warning("[stage3] run(s) ", paste(unmasked_failed, collapse = ", "), " failed the run-level ",
+          "background check and were not masked (--run_background_action report): their calls ",
+          "feed the frequency, haplotype and GRC tables unmasked. See ", basename(run_qc_fn), ".",
+          call. = FALSE, immediate. = TRUE)
 }
 dr_freq_table$n_total    <- nrow(geno_meta_all)
 

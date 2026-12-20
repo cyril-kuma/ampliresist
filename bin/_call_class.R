@@ -7,10 +7,11 @@
 #
 # Classes, in order of precedence:
 #   clonal         GT hom-alt (1, 1/1, 1|1) and AF >= hom_af_min     -> genotype 1
-#   recurrent_het  any other call at a recurrent-heterozygous position
-#                  (the catalogue in 02_genotype_calls.R)            -> genotype NA
-#   mixed          GT 0/1 with mix_lo <= AF <= mix_hi                -> genotype 0
-#   ref            anything else                                     -> genotype 0
+#   recurrent_het  GT 0/1 with mix_lo <= AF <= mix_hi at a recurrent-heterozygous
+#                  position (the catalogue in 02_genotype_calls.R)   -> genotype NA
+#   mixed          GT 0/1 with mix_lo <= AF <= mix_hi, elsewhere     -> genotype 0
+#   ref            anything else, including any other record at a
+#                  catalogued position                               -> genotype 0
 #
 # A clonal call comes first on purpose. A position is catalogued as recurrent
 # because the FIELD samples are heterozygous there at a similar AF; that says
@@ -25,8 +26,8 @@ nr_call_class <- function(gt, af, snp_id, recurrent_ids, hom_af_min = 0.8,
                           mix_lo = 0.25, mix_hi = 0.75) {
   af <- suppressWarnings(as.numeric(af))
   clonal    <- gt %in% NR_HOM_ALT_GT & !is.na(af) & af >= hom_af_min
-  recurrent <- !is.na(snp_id) & snp_id %in% recurrent_ids
   mixed     <- gt %in% c("0/1", "0|1") & !is.na(af) & af >= mix_lo & af <= mix_hi
+  recurrent <- mixed & !is.na(snp_id) & snp_id %in% recurrent_ids
   ifelse(clonal, "clonal",
   ifelse(recurrent, "recurrent_het",
   ifelse(mixed, "mixed", "ref")))

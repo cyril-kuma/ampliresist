@@ -245,8 +245,9 @@ either base mean it carries the shared allele, which is named as a reason; an NC
 reaching `--min_cov` is reported. Positive controls are evidence only. A failing run
 is masked by default: every panel call of that run becomes NA with call `run failed
 background check` (read counts kept), so frequencies and haplotypes leave it out.
-`--run_background_action report` keeps the calls and labels them; `stop` ends stage
-13. Verdicts are in `*_run_qc.csv` (per run) and `*_run_background_check.csv` (per
+`--run_background_action report` keeps the calls and labels them, and stage 14 then
+warns, naming each failed run, that its calls feed the frequency, haplotype and GRC
+tables unmasked; `stop` ends stage 13. Verdicts are in `*_run_qc.csv` (per run) and `*_run_background_check.csv` (per
 position); the long per-sample tables (panel read calls, sample-row haplotypes,
 k13, csp, complexity of infection) carry a `run_background` column, and the wide
 sample-column table is NA for a masked run.
@@ -396,7 +397,7 @@ tests/validate_cohort.py --outdir results \
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
 | `tests/test_clair3_provenance.sh` | the Clair3 checksum file lists exactly the two Clair3 2.x files (`pileup.pt`, `full_alignment.pt`) for each documented model, is well formed with no TensorFlow files, and matches any model folder already downloaded |
 | `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
-| `Rscript tests/test_run_background.R` · `tests/test_call_class.R` | the run-level background check, on synthetic cells shaped on the published DBS (clean run, strand noise, real mixtures, injected shared contamination, controls); the Clair3 record classes (a clonal control call is kept at a recurrent-heterozygous position) |
+| `Rscript tests/test_run_background.R` · `tests/test_call_class.R` | the run-level background check, on synthetic cells shaped on the published DBS (clean run, strand noise, real mixtures, injected shared contamination, controls); the Clair3 record classes (a clonal control call is kept at a recurrent-heterozygous position; only an intermediate-AF het is NA there) |
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
