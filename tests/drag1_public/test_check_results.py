@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Self-test of check_results.py on synthetic pipeline outputs built from the expected tables.
+
+A faithful copy of the expected answer must PASS; each injected fault must FAIL the
+check meant to catch it. No reads, containers or Nextflow needed.
+
+Usage: python3 tests/drag1_public/test_check_results.py
+"""
+import csv
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXPECTED = os.path.join(HERE, "expected")
+GENES = ["crt", "dhfr", "dhps", "mdr1", "k13", "csp"]
+
+
+def read_tsv(name):
+    with open(os.path.join(EXPECTED, name), newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None):
+    res = os.path.join(outdir, "04_resistance")
+    os.makedirs(os.path.join(res, "02_genotype_calls"))
+    os.makedirs(os.path.join(res, "01_coverage_qc"))
+    with open(os.path.join(res, "02_genotype_calls", "t_panel_read_calls.csv"), "w", newline="") as fh:
+        w = csv.writer(fh, quoting=csv.QUOTE_NONNUMERIC)
+        w.writerow(["run", "ont_barcode", "sample_id", "snp_id", "aa_mut_name", "depth",
+                    "alt_frac", "genotype", "resistant"])
+        for r in read_tsv("expected_panel_calls.tsv"):
+            key = (r["sample_id"], r["snp_id"])
+            if key == drop:
+                continue
+            g, res_call, depth = r["expected_genotype"], r["expected_resistant"], int(r["depth"])
+            if key == flip:
+                g, res_call = "1", "1"
+            if key == depth_x:
+                depth *= 3
+            w.writerow([r["run_name"], r["barcode"], r["sample_id"], r["snp_id"], r["aa_mut_name"],
+                        depth, r["alt_frac"], "NA" if g == "NA" else int(g),
+                        "NA" if res_call == "NA" else int(res_call)])
+    cov = read_tsv("expected_coverage.tsv")
+    with open(os.path.join(res, "01_coverage_qc", "t_coverage_by_run_sample.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sample_id"] + ["%s_coverage_%s" % (g, s) for g in GENES for s in ("median", "above_threshold")])
+        for s in sorted({c["sample_id"] for c in cov}):
+            row = [s]
+            for g in GENES:
+                med = [c["median_depth"] for c in cov if c["sample_id"] == s and c["amplicon"] == g][0]
+                row += [med, "FALSE" if low_cov == (s, g) else "TRUE"]
+            w.writerow(row)
+    with open(os.path.join(res, "02_genotype_calls", "t_k13_variant_info.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sample_id", "snp_id", "aa_mut", "k13_marker_classification"])
+        if k13_hit:
+            w.writerow([k13_hit, "k13_1741_GA", "C580Y", "validated"])
+
+
+def run_check(outdir):
+    p = subprocess.run([sys.executable, os.path.join(HERE, "check_results.py"), "--outdir", outdir],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    failed = {line.split()[1] for line in p.stdout.splitlines() if line.startswith("FAIL")}
+    return p.returncode, failed, p.stdout
+
+
+CASES = [
+    ("faithful copy passes", {}, 0, set()),
+    ("crt K76T flipped to resistant", {"flip": ("G22DBS22", "crt_227_AC")}, 1, {"majority", "paper"}),
+    ("dhps A437G call flipped", {"flip": ("G22DBS47", "dhps_1310_GC")}, 1, {"majority"}),
+    ("a panel row missing", {"drop": ("G22DBS25", "dhps_1837_GT")}, 1, {"panel"}),
+    ("depth three times too high", {"depth_x": ("G22DBS84", "mdr1_551_AT")}, 1, {"depth"}),
+    ("csp below threshold", {"low_cov": ("G22DBS25", "csp")}, 1, {"coverage"}),
+    ("WHO kelch13 marker reported", {"k13_hit": "G22DBS47"}, 1, {"paper"}),
+]
+
+
+def main():
+    bad = 0
+    for name, kw, want_rc, want_failed in CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            build(tmp, **kw)
+            rc, failed, out = run_check(tmp)
+        ok = rc == want_rc and failed == want_failed
+        print("%s  %s (exit %d, failed: %s)" % ("ok  " if ok else "FAIL", name, rc, ", ".join(sorted(failed)) or "none"))
+        if not ok:
+            bad += 1
+            print(out)
+    print("\n%d/%d cases behave as expected" % (len(CASES) - bad, len(CASES)))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

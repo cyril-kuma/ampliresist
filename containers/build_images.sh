@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Build the per-tool images locally from envs/*.yml. Pushes nothing.
-# Usage: [BUILDER=<buildx builder>] containers/build_images.sh [registry] [env ...]   (default: all envs; builder desktop-linux)
+# Usage: [BUILDER=<buildx builder>] [PLATFORM=<platform>] containers/build_images.sh [registry] [env ...]
+#   (default: all envs; builder desktop-linux; linux/arm64 + linux/amd64)
+# On Linux without Docker Desktop: BUILDER=default PLATFORM=linux/amd64 (one native platform,
+# so no QEMU emulation and no multi-platform image store are needed).
 # Tags must match the container lines in modules/local/*.nf.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +17,7 @@ declare_tag() {   # env -> tag (primary tool version)
   esac
 }
 platforms() {     # medaka 1.11.3 and pycoQC 2.5.2 exist for linux-64 only
-  case $1 in medaka|pycoqc) echo linux/amd64 ;; *) echo linux/arm64,linux/amd64 ;; esac
+  case $1 in medaka|pycoqc) echo linux/amd64 ;; *) echo "${PLATFORM:-linux/arm64,linux/amd64}" ;; esac
 }
 envs=("$@"); [ ${#envs[@]} -gt 0 ] || envs=(bedtools clair3 freebayes htslib medaka minimap2_samtools nanoplot pycoqc python r_analysis)
 for e in "${envs[@]}"; do
