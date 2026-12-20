@@ -350,7 +350,9 @@ tests/validate_cohort.py --outdir results \
 | | |
 |---|---|
 | `nextflow run . -profile docker -stub-run …` | validates the whole channel topology in seconds |
-| `nextflow run . -profile test,docker` | end-to-end run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). Spans two runs, so it exercises the pooled-cohort path and the (run, barcode) join. **The test data is study data and is not distributed**, so this only works where it exists locally. |
+| `nextflow run . -profile test,docker` | **public** end-to-end run on four published DRAG1 blood spots (Girgis et al. 2023, ENA PRJEB60231), one per flowcell, about 3 minutes. Fetch the reads and the Clair3 model first with `tests/drag1_public/fetch_test_data.py`; then `tests/drag1_public/check_results.py --outdir results_test` passes or fails the run against answers that do not come from the pipeline (a reads-only recount and the paper's Table 2). Runbook for a fresh machine: [docs/PUBLIC_TEST.md](docs/PUBLIC_TEST.md). |
+| `nextflow run . -profile test_private,docker` | the earlier run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). **That data is study data and is not distributed**, so this only works where it exists locally. |
+| `python3 tests/drag1_public/test_check_results.py` | the public test's checker passes a faithful result and fails each injected fault; no reads or containers |
 | `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
 | `tests/test_clair3_provenance.sh` | the Clair3 checksum file lists exactly the two Clair3 2.x files (`pileup.pt`, `full_alignment.pt`) for each documented model, is well formed with no TensorFlow files, and matches any model folder already downloaded |
@@ -358,7 +360,7 @@ tests/validate_cohort.py --outdir results \
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above, lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
+GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above (except the public checker's self-test), lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
 
 ## Layout
 
@@ -366,7 +368,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above,
 main.nf                  entry workflow — thin; composes five subworkflows
 nextflow.config          params, profiles, reporting
 nextflow_schema.json     parameter validation (nf-schema)
-conf/                    base (resources) · modules (publishDir, ext.args) · test
+conf/                    base (resources) · modules (publishDir, ext.args) · test (public) · test_private
 modules/local/           one process per file, numbered by execution order
   01_sort_fastqs · 01b_verify_runs_distinct … 08_bedtools_genomecov
   09a_clair3 / 09c_medaka_haploid / 09d_freebayes   (alternatives)
@@ -383,9 +385,10 @@ bin/                     executables, staged onto PATH inside each task
   (+ _setup.R, _controls.R, _pipeline_paths.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
+tests/drag1_public/      public test: sample list, fetch, expected answer, checker
 envs/                    one conda env per tool (exact pins); also the image recipes
 containers/              Dockerfile.tool + build_images.sh (per-tool images)
-docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/
+docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/, PUBLIC_TEST.md
 ```
 
 ## Notes

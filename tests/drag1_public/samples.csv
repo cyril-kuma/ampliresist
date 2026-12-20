@@ -1,0 +1,5 @@
+run_name,barcode,sample_id,ena_run_accession,ena_sample_accession,read_count,base_count,fastq_md5,fastq_bytes,ont_flowcell_group,ont_seq_date,ont_kit,collection_site,sample_type
+DBS_A,barcode22,G22DBS22,ERR12030129,SAMEA5877080,29357,18754509,d6307fc244c14325ca7442a9da43c32e,14585299,DBS A,2023-04-14,SQK-NBD114.24,Navrongo,Dried blood spot
+DBS_B,barcode03,G22DBS25,ERR12030132,SAMEA5871474,19598,15606189,1c875ab453ebed835677ed49218dcd49,13003661,DBS B,2023-04-20,SQK-NBD114.24,Navrongo,Dried blood spot
+DBS_C,barcode03,G22DBS47,ERR12030154,SAMEA5871550,36162,27019885,84305a4f7b26b3ee19bbed8dcdbc950a,22445212,DBS C,2023-06-07,SQK-NBD114.24,Navrongo,Dried blood spot
+DBS_D,barcode18,G22DBS84,ERR12030190,SAMEA5877127,22507,15011668,1351de17379b63c03168563529fb113f,12143786,DBS D,2023-06-08,SQK-NBD114.24,Navrongo,Dried blood spot

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: public end-to-end test (2026-12)
+
+- **`-profile test` now runs on public data**: four published DRAG1 dried blood
+  spots (Girgis et al. 2023, ENA PRJEB60231), one from each of the paper's DBS
+  flowcells, two of them on barcode03. `tests/drag1_public/fetch_test_data.py`
+  fetches the reads (ENA with MD5 and read/base counts, NCBI fallback with counts)
+  and the Clair3 `r1041_e82_400bps_sup_g615` model (SHA-256), and writes the run
+  sheet and sample sheet. Nothing is committed.
+- **Pass/fail against a known answer**: `tests/drag1_public/check_results.py`
+  compares the run with a reads-only recount (`derive_expected.py`: its own
+  alignment and CIGAR base counting, no pipeline code) and with the paper's Table 2
+  zero counts and kelch13. Every expected row says how it was derived.
+- **Runbook for a fresh Mac or Linux machine**: `docs/PUBLIC_TEST.md`.
+- The previous test profile, on private study data, is now `-profile test_private`.
+- `containers/build_images.sh` takes `PLATFORM=<platform>` to build one platform
+  (for Linux Docker Engine without emulation).
+
 ## Unreleased: fix/read-count-genotyping (2026-12)
 
 ### Fixed

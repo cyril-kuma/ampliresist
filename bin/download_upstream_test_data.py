@@ -7,7 +7,7 @@
 # it has no Pf amplicon panel, no R10.4.1 Clair3 model and no sample-sheet
 # ont_multiplex_group, so the drug-resistance and CSP stages cannot run on it.
 #
-# For a real end-to-end test use the bundled dataset instead:
+# For a real end-to-end test use the public DRAG1 test instead (docs/PUBLIC_TEST.md):
 #     nextflow run . -profile test,docker
 #
 # Usage:  bin/download_upstream_test_data.py     # writes ./test_data

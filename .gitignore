@@ -16,6 +16,10 @@ assets/test_data/
 assets/runs.csv
 assets/test_runs.csv
 
+# Public test reads (ENA PRJEB60231), fetched by tests/drag1_public/fetch_test_data.py
+# together with the runs.csv and samplesheet.xlsx it writes. Never committed.
+test_data_public/
+
 # Third-party / copyrighted provenance material (MalariaGEN eLife-2015 k13 table,
 # amplicon design documents, earlier curation spreadsheets). Kept locally as the
 # evidence trail for assets/resources/; not ours to redistribute.
