@@ -38,7 +38,6 @@ Needs python3 (3.8+, standard library only) and minimap2 on PATH.
 Usage:
   derive_expected.py --samples tests/drag1_public/samples.csv \\
       --data-dir test_data_public --outdir tests/drag1_public
-  derive_expected.py --fastq G22DBS14=/path/ERR12030121.fastq.gz ... --outdir /tmp/x
 """
 import argparse
 import csv
@@ -255,28 +254,19 @@ def majority(depth, ref_n, alt_n, min_cov):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--samples", help="samples.csv (with --data-dir): run_name, barcode, sample_id, ena_run_accession")
-    ap.add_argument("--data-dir", help="directory laid out by fetch_test_data.py")
-    ap.add_argument("--fastq", nargs="*", default=[], help="SAMPLE=path.fastq.gz pairs (ad hoc mode)")
+    ap.add_argument("--samples", required=True, help="samples.csv: run_name, barcode, sample_id, ena_run_accession")
+    ap.add_argument("--data-dir", required=True, help="directory laid out by fetch_test_data.py")
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--min-cov", type=int, default=50)
     ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args()
 
     jobs = []   # (sample_id, run_name, barcode, accession, fastq)
-    if a.samples:
-        if not a.data_dir:
-            ap.error("--samples needs --data-dir")
-        with open(a.samples) as fh:
-            for r in csv.DictReader(fh):
-                fq = os.path.join(a.data_dir, r["run_name"], "fastq_pass", r["barcode"],
-                                  r["ena_run_accession"] + ".fastq.gz")
-                jobs.append((r["sample_id"], r["run_name"], r["barcode"], r["ena_run_accession"], fq))
-    for pair in a.fastq:
-        sid, fq = pair.split("=", 1)
-        jobs.append((sid, "", "", "", fq))
-    if not jobs:
-        ap.error("give --samples/--data-dir or --fastq")
+    with open(a.samples) as fh:
+        for r in csv.DictReader(fh):
+            fq = os.path.join(a.data_dir, r["run_name"], "fastq_pass", r["barcode"],
+                              r["ena_run_accession"] + ".fastq.gz")
+            jobs.append((r["sample_id"], r["run_name"], r["barcode"], r["ena_run_accession"], fq))
     for j in jobs:
         if not os.path.isfile(j[4]):
             raise SystemExit("missing FASTQ: " + j[4])

@@ -27,7 +27,6 @@ Re-running skips files that are already verified. Nothing here is committed:
 Usage:
   tests/drag1_public/fetch_test_data.py                  # reads + model
   tests/drag1_public/fetch_test_data.py --source ncbi    # skip ENA
-  tests/drag1_public/fetch_test_data.py --only G22DBS25  # one sample (fetch test)
   tests/drag1_public/fetch_test_data.py --skip-model --dest /data/drag1_public
 
 Python 3.8+ standard library only.
@@ -295,7 +294,6 @@ def main():
     ap.add_argument("--samples", default=os.path.join(HERE, "samples.csv"))
     ap.add_argument("--source", choices=["auto", "ena", "ncbi"], default="auto",
                     help="auto = ENA, then NCBI for any file ENA fails on (default)")
-    ap.add_argument("--only", nargs="*", default=[], help="sample_id(s) to fetch (default: all)")
     ap.add_argument("--skip-reads", action="store_true")
     ap.add_argument("--skip-model", action="store_true")
     ap.add_argument("--model-dir", default=os.path.join(REPO, "assets/references/clair3_models", CLAIR3_MODEL))
@@ -307,11 +305,6 @@ def main():
     if not a.skip_reads:
         with open(a.samples) as fh:
             samples = list(csv.DictReader(fh))
-        if a.only:
-            unknown = set(a.only) - {s["sample_id"] for s in samples}
-            if unknown:
-                ap.error("not in %s: %s" % (a.samples, ", ".join(sorted(unknown))))
-            samples = [s for s in samples if s["sample_id"] in a.only]
         dest = os.path.abspath(a.dest)
         os.makedirs(dest, exist_ok=True)
         log("Reads -> %s (%d samples, source %s)" % (dest, len(samples), a.source))

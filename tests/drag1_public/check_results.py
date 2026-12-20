@@ -22,7 +22,7 @@ Checks (each prints PASS or FAIL with the cells that differ):
                  --depth-tolerance of the reads-only depth (catches swapped samples or
                  a wrong position even when the call happens to agree)
   5. coverage    every test sample passes the coverage threshold on crt, dhfr, dhps,
-                 mdr1, k13 and csp, as the reads-only medians (all >= 200x) say it must
+                 mdr1, k13 and csp, as the reads-only medians (all >= 235x) say it must
   6. paper       no zero-count marker of Table 2 is resistant in any test sample, and
                  the kelch13 table lists no WHO-classified marker for them
   7. reads vs paper  the reads-only answer itself satisfies the paper's constraints

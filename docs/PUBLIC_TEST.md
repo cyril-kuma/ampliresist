@@ -23,13 +23,13 @@ Supplementary Table 6.
 
 The samples were chosen so that the run is short and still tests something:
 
-- crt, dhfr, dhps, mdr1, kelch13 and csp are each covered at 209x or more in
-  every sample. msp1 is a separate PCR and is not in these reads.
+- crt, dhfr, dhps, mdr1, kelch13 and csp are each covered at a median of 235x or
+  more in every sample. msp1 is a separate PCR and is not in these reads.
 - The 68 panel cells include 24 resistant calls. They include dhps A437G both
   ways, which tests the polarity flip where 3D7 carries the mutant allele.
 - Six cells are NA by the no-majority rule (dhfr S108T, dhps A613T): another
   ALT base holds the majority at a shared position.
-- No cell is close to 50% (the lowest majority is 0.81), so pass or fail does
+- No cell is close to 50% (the lowest majority is 0.79), so pass or fail does
   not depend on rounding.
 - Four flowcells, two of them with barcode03, exercise the pooled cohort and the
   (run, barcode) sample join.
@@ -81,7 +81,7 @@ tests/drag1_public/derive_expected.py --samples tests/drag1_public/samples.csv \
 Resources:
 
 - **Docker:** 4 CPUs and 8 GB of memory. On Docker Desktop, set this under
-  Settings → Resources. The profile caps each task at 4 CPUs and 6 GB.
+  Settings → Resources. The profile caps each task at 4 CPUs and 4 GB, so two tasks fit side by side.
 - **Disk:**
   - about 20 GB for the seven images the test uses (35 GB if you build all ten);
   - 62 MB for the reads and 20 MB for the Clair3 model;
@@ -174,17 +174,7 @@ This fetches and verifies everything the profile needs:
 Re-running it skips anything already verified, and it exits non-zero if anything
 fails verification. It takes about 3 minutes on a fast connection.
 
-**medaka model: not needed.** The test uses Clair3, which is the only caller the
-drug-resistance analysis accepts. To try `--variant_caller medaka_haploid` on the
-same reads (VCFs only, `--drug_resistance false`), use the model that matches
-Guppy 6.x SUP. It is public in the medaka repository:
-
-```bash
-curl -fLO https://github.com/nanoporetech/medaka/raw/v1.11.3/medaka/data/r1041_e82_400bps_sup_variant_g615_model.tar.gz
-# sha256 d239fd7bf64935c5934c30f5408089f883429563d38bb811b9a545ea619be5bd
-```
-
-Then pass `--medaka_model /path/to/r1041_e82_400bps_sup_variant_g615_model.tar.gz`.
+The test uses Clair3 only and needs no medaka model.
 
 ## 5. Run
 
@@ -230,7 +220,7 @@ itself, and needs no reads or Docker.
 | `--input ... does not exist` / `--samplesheet not found` | The reads were not fetched into `test_data_public/`. If you used `--dest`, pass `--input <dest>/runs.csv --samplesheet <dest>/samplesheet.xlsx`. |
 | `pull access denied` / `denied` at the first task | Images are neither pullable nor built: step 3. |
 | Docker `exec format error` | An image was built for the other CPU architecture: rebuild with the right `PLATFORM`. |
-| A task killed with exit 137 | Docker has too little memory: give it 8 GB. |
+| A task killed with exit 137 | Docker has too little memory: give it more, or pass `-c` with a lower `executor.queueSize` so fewer tasks run at once. |
 | ENA downloads stall | `fetch_test_data.py --source ncbi`. |
 
 ## What has and has not been run
@@ -251,6 +241,7 @@ already built locally):
 
 Not run:
 
+- The 4 CPU / 8 GB Docker setting: the only run used 6 CPUs and 11.6 GB.
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
   is untested there.
 - An image build from scratch: its time and disk use are estimates.
