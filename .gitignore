@@ -26,9 +26,8 @@ docs/provenance/*
 # Large binaries -- fetch these rather than versioning them.
 # ---------------------------------------------------------------------------
 
-# Clair3 basecalling model (~78 MB). Download the model matching your chemistry
-# from ONT Rerio: https://github.com/nanoporetech/rerio
-# Model binaries are obtained per PROVENANCE.md (large, licence-gated); keep the
+# Clair3 variant-calling model weights (pileup.pt + full_alignment.pt, ~20 MB per
+# model). Download the model matching your basecaller per PROVENANCE.md; keep the
 # provenance + checksum docs tracked so a clean clone knows how to fetch/verify.
 assets/references/clair3_models/*
 !assets/references/clair3_models/PROVENANCE.md
