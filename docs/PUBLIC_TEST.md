@@ -80,8 +80,10 @@ tests/drag1_public/derive_expected.py --samples tests/drag1_public/samples.csv \
 
 Resources:
 
-- **Docker:** 4 CPUs and 8 GB of memory. On Docker Desktop, set this under
-  Settings → Resources. The profile caps each task at 4 CPUs and 4 GB, so two tasks fit side by side.
+- **Docker:** the passing runs used 6 CPUs and 11.6 GB of memory. On Docker
+  Desktop, set this under Settings → Resources. The profile caps each task at
+  4 CPUs and 6 GB; the largest peak memory of any task was 341 MB (GENOTYPE_CALLS;
+  Clair3 320 MB). Smaller Docker settings have not been tried.
 - **Disk:**
   - about 20 GB for the seven images the test uses (35 GB if you build all ten);
   - 62 MB for the reads and 20 MB for the Clair3 model;
@@ -220,7 +222,7 @@ itself, and needs no reads or Docker.
 | `--input ... does not exist` / `--samplesheet not found` | The reads were not fetched into `test_data_public/`. If you used `--dest`, pass `--input <dest>/runs.csv --samplesheet <dest>/samplesheet.xlsx`. |
 | `pull access denied` / `denied` at the first task | Images are neither pullable nor built: step 3. |
 | Docker `exec format error` | An image was built for the other CPU architecture: rebuild with the right `PLATFORM`. |
-| A task killed with exit 137 | Docker has too little memory: give it more, or pass `-c` with a lower `executor.queueSize` so fewer tasks run at once. |
+| A task killed with exit 137 | Docker has too little memory: give it more, or pass `-c` with a lower `executor.queueSize` so fewer tasks run at once. Settings below 6 CPUs / 11.6 GB have not been tried. |
 | ENA downloads stall | `fetch_test_data.py --source ncbi`. |
 
 ## What has and has not been run
@@ -241,7 +243,7 @@ already built locally):
 
 Not run:
 
-- The 4 CPU / 8 GB Docker setting: the only run used 6 CPUs and 11.6 GB.
+- Any Docker setting smaller than 6 CPUs / 11.6 GB (for example 4 CPUs / 8 GB).
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
   is untested there.
 - An image build from scratch: its time and disk use are estimates.
