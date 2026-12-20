@@ -232,6 +232,9 @@ already built locally):
   NCBI (counts), and the Clair3 model (SHA-256).
 - The full `nextflow run . -profile test,docker`: exit 0, and `check_results.py`
   passes all 7 checks.
+- Steps 4–6 exactly as written, in a fresh clone of the branch: everything
+  verified, the run exited 0, `check_results.py` passed, and `git status` stayed
+  clean (the fetched data, `results_test/` and `work/` are all git-ignored).
 - `-stub-run`, `nextflow lint`, and the checker's self-test.
 
 Not run:
