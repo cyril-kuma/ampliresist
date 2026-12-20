@@ -11,6 +11,7 @@ local({
 source(file.path(NR_BIN, "_setup.R"))
 source(file.path(NR_BIN, "_panel_calls.R"))
 source(file.path(NR_BIN, "_call_class.R"))
+source(file.path(NR_BIN, "_run_background.R"))
 
 ########### R script: per-sample genotype/haplotype calls.
 ### Panel markers are genotyped from read counts at each position (stage 12b,
@@ -30,6 +31,8 @@ out_variant_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_varian
 out_variant_info2_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_variants_linked_to_metadata_intermediate_file2.csv")) # for vcf_tbl_all_varinfo2
 out_keysnp_allsamp_genotypes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_samplecols.csv")) # for keysnps_allsamps_gt
 out_panel_calls_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_panel_read_calls.csv")) # for panel_calls
+out_run_bg_positions_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_background_check.csv")) # run check, per position
+out_run_qc_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_qc.csv")) # run check, per run
 out_keysnp_allsamp_genotypes_samprows_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_haplotypes_samplerows_v2.csv")) # for snp_calls_t3
 out_k13_calls_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_k13_variant_info.csv")) # for k13_snps_allsamps_df
 out_csp_genotypes_long_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_nref_genotype_calls_long.csv")) # for vcf_tbl_all_csp
@@ -660,6 +663,44 @@ message("[stage2] panel calls: ", nrow(panel_calls), " sample x marker cells; ",
         min_cov_threshold, "x")
 panel_calls$masked <- NULL
 
+# ---------------------------------------------------------------------------
+# RUN-LEVEL BACKGROUND / CONTAMINATION CHECK (bin/_run_background.R)
+#
+# DNA shared by every library of a run is read as each sample's own genotype, so
+# each run is checked across its field samples before any per-sample table is
+# written. A FAIL run is masked by default (every panel cell NA, call "run failed
+# background check", counts kept); --run_background_action report keeps the calls
+# and labels them, stop ends the stage after writing the check.
+# ---------------------------------------------------------------------------
+run_bg_action <- Sys.getenv("NANORAVE_RUN_BACKGROUND_ACTION", unset = "mask")
+bg_samples <- panel_samples
+bg_samples$role <- nr_control_role(bg_samples$sample_id)
+run_bg <- nr_run_background(base_counts$counts, bg_samples,
+                            nr_amplicon_windows(file.path(resource_dir, "amplicon_gene_positions.csv")),
+                            min_depth = min_snp_dp)
+write.csv(run_bg$positions, file = out_run_bg_positions_fn, row.names = FALSE)
+write.csv(transform(run_bg$runs, action = ifelse(status == "FAIL", run_bg_action, "")),
+          file = out_run_qc_fn, row.names = FALSE)
+for (i in seq_len(nrow(run_bg$runs))) {
+  rq <- run_bg$runs[i, ]
+  msg <- sprintf("[stage2] run background check: %s %s (%d positions assessed, max share %s)%s",
+                 rq$run, rq$status, rq$n_positions_assessed, format(rq$max_share),
+                 if (nzchar(rq$reasons)) paste0(": ", rq$reasons) else "")
+  if (rq$status == "PASS") message(msg) else warning(msg, call. = FALSE, immediate. = TRUE)
+}
+failed_runs <- run_bg$runs$run[run_bg$runs$status == "FAIL"]
+if (length(failed_runs) > 0 && run_bg_action == "stop") {
+  stop("[stage2] run(s) failed the run-level background check: ",
+       paste(failed_runs, collapse = ", "), ". Their per-sample genotypes are not safe to read. ",
+       "See ", basename(out_run_qc_fn), " and ", basename(out_run_bg_positions_fn),
+       " in this task's work directory, or rerun with --run_background_action mask|report.")
+}
+panel_calls <- nr_apply_run_background(panel_calls, run_bg$runs, action = run_bg_action)
+if (length(failed_runs) > 0 && run_bg_action == "mask") {
+  message("[stage2] masked every panel call of ", paste(failed_runs, collapse = ", "),
+          " (run failed background check)")
+}
+
 # Wide table: one row per marker, one column per sample (sample-sheet order of run, barcode).
 snp_list <- snp_data_v2 %>% select(snp_id) %>% arrange(snp_id)
 keysnps_allsamps_gt <- panel_calls %>%
@@ -1182,6 +1223,14 @@ k13_snps_who_artr <- k13_snps_allsamps_df %>%
 
 k13_resistant_samples <- unique(k13_snps_who_artr$sample_id)
 snp_calls_t3$ART <- ifelse(snp_calls_t3$sample_id %in% k13_resistant_samples, "R", "S")
+
+# Run background verdict on every per-sample table. Under "mask" a FAIL run's ART
+# call is NA too: its k13 records come from the same shared-DNA libraries.
+run_bg_of <- function(ids) run_bg$runs$status[match(panel_samples$run[match(ids, panel_samples$sample_id)],
+                                                    run_bg$runs$run)]
+snp_calls_t3$run_background <- run_bg_of(snp_calls_t3$sample_id)
+if (run_bg_action == "mask") snp_calls_t3$ART[snp_calls_t3$run_background %in% "FAIL"] <- NA
+k13_snps_allsamps_df$run_background <- run_bg_of(k13_snps_allsamps_df$sample_id)
 
 
 

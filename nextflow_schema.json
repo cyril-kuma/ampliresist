@@ -133,6 +133,13 @@
                     "description": "How a panel call is flagged mixed: 'pooled' (default, the mixed_min_frac rule) or 'strand' (strand-resolved, background-guarded)",
                     "help_text": "'pooled' flags a call when the second most common base, summed over both strands, has at least mixed_min_frac of the reads. 'strand' flags it when the minor allele is at least 5% on BOTH strands (>= 20 minor reads) and exceeds the run's own background at that site by max(3 percentage points, 1x the background); the flag is TRUE / FALSE / NA (not assessable below 400 reads or 50 per strand), and the panel read-call table gains per-strand columns. Its thresholds were tuned and checked on the same 22 published samples and no lab mixtures have been sequenced yet, so 'pooled' stays the default. The majority call and the frequencies are identical under both."
                 },
+                "run_background_action": {
+                    "type": "string",
+                    "default": "mask",
+                    "enum": ["mask", "report", "stop"],
+                    "description": "What to do with a run that fails the run-level background/contamination check: 'mask' (default), 'report' or 'stop'",
+                    "help_text": "Stage 13 checks each run for one allele pattern shared by its field samples (both of the two most common bases at >= 5% on both strands in >= 80% of eligible field barcodes, anywhere in the crt, dhfr, dhps, mdr1 or k13 amplicon). A run that fails is not safe to read per sample. 'mask' sets every panel call of the run to NA with call 'run failed background check' (read counts kept), so frequencies and haplotypes leave it out; 'report' keeps the calls and labels them in the run_background column; 'stop' ends stage 13 with an error. The verdicts are in <cohort>_run_qc.csv and <cohort>_run_background_check.csv; see docs/CALLABILITY.md."
+                },
                 "analysis_date": {
                     "type": "string",
                     "default": "undated",

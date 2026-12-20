@@ -220,9 +220,20 @@ def main():
         print(f"  {len(field_hits)} FIELD sample(s) carry a validated ART-R marker: "
               f"{sorted(field_hits)[:5]}")
 
-    # --- 4. optional scale comparison against a known-good per-run baseline --
+    # --- 4. run-level background check -------------------------------------
+    print("\n4. RUN BACKGROUND CHECK")
+    qc_files = sorted((res / "02_genotype_calls").glob("*_run_qc.csv"))
+    check(bool(qc_files), "run-level background check table (*_run_qc.csv) is present")
+    for r in (read_csv(qc_files[0]) if qc_files else []):
+        print(f"  {r['run']}: {r['status']}  (max share {r['max_share']}; {r['reasons'] or 'no notes'})")
+        check(r["status"] != "FAIL",
+              f"run {r['run']} passes the background check (genotypes safe to read per sample)")
+        if r["status"] == "NOT_ASSESSABLE":
+            print(f"  note: run {r['run']} could not be assessed; its genotypes are unchecked")
+
+    # --- 5. optional scale comparison against a known-good per-run baseline --
     if a.baseline:
-        print("\n4. SCALE vs BASELINE")
+        print("\n5. SCALE vs BASELINE")
         old = read_csv(pathlib.Path(a.baseline) /
                        "04_summary/tables/summary_drug_resistance_frequencies_.csv")
         old_gene = {r["gene"]: int(r["n_callable"])

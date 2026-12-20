@@ -597,7 +597,17 @@ if (any(dr_freq_table$callable == "not_callable")) {
 # guard the stage writes a full table of n_callable = 0 / freq = NA and the
 # pipeline exits 0, which is how a silent column-ordering bug shipped a complete
 # set of empty results.
-if (all(is.na(dr_freq_table$n_callable)) || sum(dr_freq_table$n_callable, na.rm = TRUE) == 0) {
+# Exception: every run failed stage 13's run-level background check and was
+# masked. Then "nothing callable" is the result, not a broken join.
+run_qc_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_qc.csv"))
+run_qc <- if (file.exists(run_qc_fn)) read.csv(run_qc_fn, stringsAsFactors = FALSE) else NULL
+all_runs_masked <- !is.null(run_qc) && nrow(run_qc) > 0 &&
+  all(run_qc$status == "FAIL" & run_qc$action == "mask")
+if (all_runs_masked) {
+  warning("[stage3] every run failed the run-level background check and was masked (",
+          paste(run_qc$run, collapse = ", "), "): no marker is callable, so every frequency is ",
+          "NA. See ", basename(run_qc_fn), ".", call. = FALSE, immediate. = TRUE)
+} else if (all(is.na(dr_freq_table$n_callable)) || sum(dr_freq_table$n_callable, na.rm = TRUE) == 0) {
   stop("[stage3] every marker has n_callable = 0. Coverage/genotype/sample-sheet ",
        "joins have failed upstream - refusing to write an empty frequency table. ",
        "Check that stage 1's coverage table has real sample_ids.")
