@@ -37,7 +37,7 @@ Needs python3 (3.8+, standard library only) and minimap2 on PATH.
 
 Usage:
   derive_expected.py --samples tests/drag1_public/samples.csv \\
-      --data-dir test_data_public --outdir tests/drag1_public
+      --data-dir test_data_public --outdir tests/drag1_public/expected
 """
 import argparse
 import csv

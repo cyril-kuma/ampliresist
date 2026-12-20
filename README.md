@@ -359,7 +359,7 @@ tests/validate_cohort.py --outdir results \
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above, lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
+GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above (except the public checker's self-test), lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
 
 ## Layout
 
