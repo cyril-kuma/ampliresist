@@ -50,6 +50,7 @@ per_call_files <- strsplit(args[1], ",")[[1]]   # one or more per_call.tsv
 artefact_csv   <- args[2]                        # <cohort>_artefact_catalogue.csv
 min_cov        <- as.numeric(args[3])            # depth threshold, e.g. 50
 out_tsv        <- args[4]
+run_qc_csv     <- if (length(args) >= 5) args[5] else ""   # <cohort>_run_qc.csv (stage 13), optional
 
 # Read all per-call files with one stable schema. AF is deliberately character:
 # biallelic records contain one value (e.g. 0.48), while multiallelic records
@@ -136,6 +137,17 @@ coi <- calls %>%
     n_het_artefactual = n_het_all - n_het_real
   ) %>%
   arrange(desc(n_het_real))
+
+# Stage 13's run-level background verdict, by run: a sample from a FAIL run was
+# classified from libraries that share DNA across the run, so read it with that.
+if (nzchar(run_qc_csv) && file.exists(run_qc_csv)) {
+  run_qc <- readr::read_csv(run_qc_csv, show_col_types = FALSE, col_types = readr::cols(.default = "c"))
+  coi$run_background <- run_qc$status[match(coi$run_name, run_qc$run)]
+  failed <- unique(coi$run_name[coi$run_background %in% "FAIL"])
+  if (length(failed) > 0)
+    message("[coi] run(s) that failed the run background check (classifications labelled): ",
+            paste(failed, collapse = ", "))
+}
 
 readr::write_tsv(coi, out_tsv)
 

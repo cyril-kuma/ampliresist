@@ -141,7 +141,8 @@
 ### Changed
 
 - The artefact rule no longer masks panel cells. Its catalogue is still written,
-  for stage 17. A run-level background/contamination check is to replace it.
+  for stage 17. The run-level background/contamination check (see the newer
+  "run-level background check" section) now covers shared DNA.
 - A sample_id on more than one (run, barcode) now stops stage 13 instead of
   being merged silently.
 

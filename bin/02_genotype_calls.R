@@ -1317,5 +1317,6 @@ write.csv(snp_calls_t3, file=out_keysnp_allsamp_genotypes_samprows_fn, row.names
 write.csv(k13_snps_allsamps_df, file=out_k13_calls_info_fn, row.names=FALSE)
 
 # csp nref genotypes
+vcf_tbl_all_csp$run_background <- run_bg_of(vcf_tbl_all_csp$sample_id)
 write.csv(vcf_tbl_all_csp, file=out_csp_genotypes_long_fn, row.names=FALSE)
 write.csv(csp_samp_calls, file=out_csp_genotypes_samps_fn, row.names=FALSE)

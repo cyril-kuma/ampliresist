@@ -247,7 +247,9 @@ is masked by default: every panel call of that run becomes NA with call `run fai
 background check` (read counts kept), so frequencies and haplotypes leave it out.
 `--run_background_action report` keeps the calls and labels them; `stop` ends stage
 13. Verdicts are in `*_run_qc.csv` (per run) and `*_run_background_check.csv` (per
-position), and every per-sample table carries a `run_background` column.
+position); the long per-sample tables (panel read calls, sample-row haplotypes,
+k13, csp, complexity of infection) carry a `run_background` column, and the wide
+sample-column table is NA for a masked run.
 
 On the 22 published DBS the clean run peaks at a share of 0.23; synthetic shared
 contamination added to every sample is flagged from about 8% of the reads. Shared
@@ -267,7 +269,7 @@ not been tested on a lab dilution series. Details: `docs/CALLABILITY.md`.
 | `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. |
 | `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads (`--mixed_rule pooled` only). The majority call and the frequencies do not depend on it. |
 | `--mixed_rule` | `pooled` | `pooled` (default) is the rule above. `strand` is the optional strand-resolved, background-guarded rule; see [Mixed calls](#mixed-calls). |
-| `--run_background_action` | `mask` | What happens to a run that fails the [run-level background check](#run-level-background-check): `mask` (its panel calls become NA), `report` (calls kept, labelled) or `stop` (stage 13 fails). |
+| `--run_background_action` | `mask` | What happens to a run that fails the [run-level background check](#run-level-background-check): `mask` (its panel calls become NA), `report` (calls kept, labelled in the long tables) or `stop` (stage 13 fails). |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
 | `--container_registry` | `ghcr.io/cyril-kuma` | Registry prefix of the per-tool images. The default is not publicly pullable; build locally or point this at your own registry (see *Container images*). |
 | `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |

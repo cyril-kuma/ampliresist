@@ -587,7 +587,7 @@ dr_freq_table$n_callable <- vapply(
 dr_freq_table$callable <- ifelse(is.na(dr_freq_table$n_callable) | dr_freq_table$n_callable == 0,
                                  "not_callable", "callable")
 if (any(dr_freq_table$callable == "not_callable")) {
-  message("[stage3] markers reported as NOT CALLABLE (artefact-masked or no coverage): ",
+  message("[stage3] markers reported as NOT CALLABLE (no callable sample: no coverage, or masked by the run background check): ",
           paste(unique(dr_freq_table$Mutation[dr_freq_table$callable == "not_callable"]),
                 collapse = ", "))
 }

@@ -113,10 +113,10 @@ check("no counts at all: NOT_ASSESSABLE",        status(NULL, field("R3", 5)), "
 check("roles", nr_control_role(c("NC", "NC__RUN2", "PC ", "KH2", "S1")),
       c("negative", "negative", "positive", "positive", "field"))
 cc <- contaminate(cl, "R1", 0.15)
-nc <- function(depth, f) cell("R1", "barcode95", "mdr1", 256, "A", "T", depth_f = depth %/% 2,
+nc <- function(depth, f) cell("R1", "barcode23", "mdr1", 256, "A", "T", depth_f = depth %/% 2,
                               depth_r = depth - depth %/% 2, f_fwd = f)
-pc <- cell("R1", "barcode96", "mdr1", 256, "A", "T", depth_f = 2500, depth_r = 2500, f_fwd = 0.001)
-s_ctrl <- rbind(s1, data.frame(run = "R1", ont_barcode = c("barcode95", "barcode96"),
+pc <- cell("R1", "barcode24", "mdr1", 256, "A", "T", depth_f = 2500, depth_r = 2500, f_fwd = 0.001)
+s_ctrl <- rbind(s1, data.frame(run = "R1", ont_barcode = c("barcode23", "barcode24"),
                                sample_id = c("NC", "PC"), role = c("negative", "positive")))
 rn <- nr_run_background(rbind(cc, nc(24, 0.7), pc), s_ctrl, win)
 pn <- rn$positions[rn$positions$flagged, ]

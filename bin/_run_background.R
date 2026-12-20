@@ -92,11 +92,10 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
                   xr$depth_fwd >= min_strand & xr$depth_rev >= min_strand, ]
     nc <- xr[xr$role == "negative", ]
     pc <- xr[xr$role == "positive", ]
-    key <- paste(field$gene, field$pos)
-    n_el <- table(key)
-    assessed <- names(n_el)[n_el >= min_barcodes]
-    out <- lapply(assessed, function(k) {
-      f <- field[key == k, ]
+    groups <- split(seq_len(nrow(field)), paste(field$gene, field$pos))
+    groups <- groups[lengths(groups) >= min_barcodes]
+    out <- lapply(groups, function(i) {
+      f <- field[i, ]
       tot <- colSums(f[, fwd]) + colSums(f[, rev])
       top <- order(-tot)[1:2]
       b <- fwd[top]

@@ -92,9 +92,12 @@ Controls are never field barcodes: they don't count towards the share.
 | `report` | calls are kept and labelled by the `run_background` column |
 | `stop` | stage 13 ends with an error naming the run and positions |
 
-Every per-sample table carries `run_background`: the panel read calls, the
-sample-row haplotype table and the k13 table. `tests/validate_cohort.py` fails
-on any `FAIL` run.
+These outputs carry a `run_background` column: the panel read calls, the
+sample-row haplotype table, the k13 and csp tables, and stage 17's complexity of
+infection. k13, csp and complexity rows of a failing run are labelled, not masked.
+The wide `*_genotype_calls_samplecols.csv` has no such column: under `mask` its
+cells for a failing run are NA, under `report` they are the calls, so read it with
+`*_run_qc.csv`. `tests/validate_cohort.py` fails on any `FAIL` run.
 
 ### Outputs (`04_resistance/02_genotype_calls/`)
 

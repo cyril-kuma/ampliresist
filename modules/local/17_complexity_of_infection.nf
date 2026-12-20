@@ -38,11 +38,15 @@ process COMPLEXITY_OF_INFECTION {
         exit 1
     fi
 
+    # Stage 13's run-level background verdict, to label samples of a failing run.
+    run_qc=\$(find -L ${genotype_calls} -name '*_run_qc.csv' | head -1)
+
     06_complexity_of_infection.R \\
         "\$per_call_list" \\
         "\$catalogue" \\
         "${params.min_cov}" \\
-        05_complexity/complexity_of_infection.tsv
+        05_complexity/complexity_of_infection.tsv \\
+        "\$run_qc"
     """
 
     stub:

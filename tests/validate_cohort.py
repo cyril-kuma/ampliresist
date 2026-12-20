@@ -181,7 +181,7 @@ def main():
               if r["n_callable"] in ("", "NA", "0") or r.get("callable") == "not_callable"]
     print(f"  n_callable by gene (best-covered marker): {by_gene}")
     if masked:
-        print(f"  not callable in any sample (artefact-masked or uncovered): {masked}")
+        print(f"  not callable in any sample (uncovered, or masked by the run background check): {masked}")
     check(all(v <= n_field for v in by_gene.values()),
           "no gene reports more callable samples than exist")
 
