@@ -4,11 +4,11 @@
 #
 # Read-level evidence for a position the pipeline reported as NOT CALLABLE.
 #
-# The artefact rule (bin/02_genotype_calls.R) masks a position on a *statistical*
-# signature: called heterozygous in ~every specimen and never homozygous. That is
-# enough to refuse to report a frequency, but it is not enough to write in a
-# thesis. This script produces the read-level evidence that says WHY, by
-# discriminating the four mechanisms that could produce a spurious call:
+# The recurrent-heterozygous catalogue (bin/02_genotype_calls.R) lists a position
+# on a *statistical* signature: called heterozygous in ~every specimen and never
+# homozygous. That is enough to set a Clair3 call there to NA, but it is not enough
+# to write in a thesis. This script produces the read-level evidence that says WHY,
+# by discriminating the four mechanisms that could produce a spurious call:
 #
 #   1. insufficient depth        -> DP at the position
 #   2. mismapping / paralogy     -> MAPQ and strand balance, PER ALLELE

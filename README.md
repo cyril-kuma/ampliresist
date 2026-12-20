@@ -382,6 +382,11 @@ tests/validate_cohort.py --outdir results \
     --input runs.csv --samplesheet samplesheet.xlsx
 ```
 
+It fails on a run that failed the background check. Add
+`--expect-control-call PC:C580Y` (repeatable) to also require a named control's k13
+call in every run it was sequenced on; this is opt-in because the identity of `PC`
+is not confirmed.
+
 > A clean integer scaling factor between a single run and a pooled cohort is **not**
 > evidence of correctness — it is exactly what duplicated input data looks like.
 
