@@ -22,7 +22,8 @@ def read_tsv(name):
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
-def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None):
+def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None,
+          k13_class="validated"):
     res = os.path.join(outdir, "04_resistance")
     os.makedirs(os.path.join(res, "02_genotype_calls"))
     os.makedirs(os.path.join(res, "01_coverage_qc"))
@@ -55,8 +56,10 @@ def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None
     with open(os.path.join(res, "02_genotype_calls", "t_k13_variant_info.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["sample_id", "snp_id", "aa_mut", "k13_marker_classification"])
+        # A non-WHO kelch13 variant is allowed; it must not trip the paper check.
+        w.writerow(["G22DBS22", "k13_1100_AG", "K367R", "not_listed"])
         if k13_hit:
-            w.writerow([k13_hit, "k13_1741_GA", "C580Y", "validated"])
+            w.writerow([k13_hit, "k13_1741_GA", "C580Y", k13_class])
 
 
 def run_check(outdir):
@@ -73,7 +76,9 @@ CASES = [
     ("a panel row missing", {"drop": ("G22DBS25", "dhps_1837_GT")}, 1, {"panel"}),
     ("depth three times too high", {"depth_x": ("G22DBS84", "mdr1_551_AT")}, 1, {"depth"}),
     ("csp below threshold", {"low_cov": ("G22DBS25", "csp")}, 1, {"coverage"}),
-    ("WHO kelch13 marker reported", {"k13_hit": "G22DBS47"}, 1, {"paper"}),
+    ("WHO kelch13 validated marker reported", {"k13_hit": "G22DBS47"}, 1, {"paper"}),
+    ("WHO kelch13 candidate marker reported",
+     {"k13_hit": "G22DBS84", "k13_class": "candidate_or_associated"}, 1, {"paper"}),
 ]
 
 

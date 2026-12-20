@@ -198,9 +198,11 @@ def main():
     for k, g in sorted(got.items()):
         if k[0] in samples and g["aa_mut_name"] in zero_markers and norm_call(g.get("resistant")) == "1":
             problems.append("%s %s resistant, but Table 2 has 0/87 Navrongo DBS" % (k[0], g["aa_mut_name"]))
+    # Stage 13 writes the WHO catalogue's class (validated, candidate_or_associated)
+    # or "not_listed"; any listed class is a WHO marker.
     for r in read_csv(files["k13"]):
         cls = (r.get("k13_marker_classification") or "").strip().lower()
-        if r["sample_id"] in samples and cls in ("validated", "candidate"):
+        if r["sample_id"] in samples and cls not in ("", "na", "not_listed"):
             problems.append("%s kelch13 %s (%s), but Table 2 has no kelch13 marker in Navrongo DBS"
                             % (r["sample_id"], r.get("aa_mut") or r.get("snp_id"), cls))
     rep.result("paper", problems, "no zero-count Table 2 marker resistant and no WHO kelch13 marker in %d samples"

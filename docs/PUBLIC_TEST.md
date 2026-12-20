@@ -49,6 +49,14 @@ it came from.
 | `expected_k13_who.tsv` | **reads-only** | the same alignments: each read's codon at the 23 WHO kelch13 marker positions, translated, majority amino acid |
 | `paper_table2_navrongo_dbs.tsv` | **paper** | Girgis et al. 2023 Table 2, Navrongo DBS column (n = 87, which includes the four test samples). A marker found in 0 of 87 cannot be resistant in any test sample, and no test sample can carry a WHO kelch13 marker. |
 
+Two changes were made to `derive_expected.py` after the first real run, and
+neither changed a call. Supplementary alignments are now counted, as
+`samtools mpileup` counts them, so a chimeric read counts on every amplicon it
+spans. The panel is now the 17 key markers, which are all the pipeline reports;
+the first version also listed the 10 non-key catalogue rows. In that first run,
+all 68 cells the pipeline reported already had the same call. Once the depths
+were seen to agree exactly, the depth tolerance was tightened from x1.5 to x1.1.
+
 The independence is in the counting and genotyping code, not in the aligner:
 both sides use minimap2 2.31. On these reads the two sides' depths agree exactly
 in all 68 cells. Paper Table 2 gives counts per group, not per sample, so beyond
@@ -120,16 +128,18 @@ rest by itself. Go to step 4.
 seven are needed for this test:
 
 ```bash
-# Mac (Docker Desktop)
-containers/build_images.sh ghcr.io/cyril-kuma \
+# Mac with Apple silicon (Docker Desktop); on an Intel Mac use PLATFORM=linux/amd64
+PLATFORM=linux/arm64 containers/build_images.sh ghcr.io/cyril-kuma \
     python nanoplot minimap2_samtools bedtools clair3 htslib r_analysis
 
-# Linux (Docker Engine): one native platform, the default builder
+# Linux (Docker Engine): the default builder; on an ARM machine use PLATFORM=linux/arm64
 BUILDER=default PLATFORM=linux/amd64 containers/build_images.sh ghcr.io/cyril-kuma \
     python nanoplot minimap2_samtools bedtools clair3 htslib r_analysis
 ```
 
-On an ARM Linux machine, use `PLATFORM=linux/arm64` instead. The script pushes
+`PLATFORM` builds the machine's own platform only. Without it the script builds
+arm64 and amd64, which solves every environment twice, once under emulation, and
+needs the containerd image store to load the result. The script pushes
 nothing; it tags the images exactly as the modules name them, so `-profile docker`
 uses the local copies. Check that all seven are there:
 
@@ -236,11 +246,13 @@ already built locally):
   verified, the run exited 0, `check_results.py` passed, and `git status` stayed
   clean (the fetched data, `results_test/` and `work/` are all git-ignored).
 - `-stub-run`, `nextflow lint`, and the checker's self-test.
+- `PLATFORM=linux/arm64 containers/build_images.sh` on one image (htslib, from
+  the build cache), under a throwaway tag.
 
 Not run:
 
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
-  is untested.
+  is untested there.
 - An image build from scratch: its time and disk use are estimates.
 - A pull from GHCR, because the images are not public yet.
 - The `singularity` and `conda` profiles with this test.
