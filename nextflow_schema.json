@@ -117,7 +117,7 @@
                     "default": 50,
                     "minimum": 1,
                     "description": "Amplicon median coverage AND per-SNP depth threshold",
-                    "help_text": "User-chosen depth; the default is 50x, the depth used by the nano-rave developers and supported by Girgis et al. 2023 and Runtuwene et al. 2018. A lower value recovers more calls at the cost of confidence. The default --outdir does not depend on this value, so a run at another depth replaces the tables of an earlier run in the same folder; use a separate --outdir for each depth."
+                    "help_text": "User-chosen depth; the default is 50x, the depth used by the nano-rave developers and supported by Girgis et al. 2023 and Runtuwene et al. 2018. A lower value recovers more calls at the cost of confidence. Use a separate --outdir for each depth."
                 },
                 "mixed_min_frac": {
                     "type": "number",
