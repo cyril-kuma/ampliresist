@@ -59,7 +59,7 @@ geno_B2_raw <- read.csv(file.path(analysis_dr_2, paste0(MinION_run_name, "_genot
 
 
 ### Step 1 - Mask variants below the configured locus coverage threshold
-### Canonical analysis uses 50x; sensitivity configs can override this, e.g. 10x.
+### Default depth is 50x; the user sets it with --min_cov.
 
 # Merge the coverage data into the genotype data
 geno_cov_B2 <- merge(geno_B2_raw,cov_B2_raw,

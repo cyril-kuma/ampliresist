@@ -11,7 +11,7 @@
 #
 #   NANORAVE_RUN_NAME         run id; must equal ont_multiplex_group in the sheet
 #   NANORAVE_ANALYSIS_DATE    stamp used in output filenames (default: undated)
-#   NANORAVE_MIN_COV          coverage / per-SNP depth threshold (default 10x)
+#   NANORAVE_MIN_COV          coverage / per-SNP depth threshold (default 50x)
 #   NANORAVE_INPUT_DIR        holds genome_coverage/ and variant_calling_unzip/
 #                             (stages 1-2 only)
 #   NANORAVE_RESOURCE_DIR     flat dir of analysis resources (assets/resources)
@@ -69,8 +69,8 @@ nr_run_from_file <- function(paths) {
   sub("_barcode\\d+_.*$", "", basename(as.character(paths)))
 }
 
-# Coverage threshold: 50x primary (Girgis et al. 2023; Runtuwene et al. 2018); 10x
-# is the secondary sensitivity analysis. The pipeline always passes --min_cov.
+# Coverage threshold: 50x default (Girgis et al. 2023; Runtuwene et al. 2018); the user sets
+# it with --min_cov, which the pipeline always passes.
 min_cov_threshold <- as.numeric(nr_env("NANORAVE_MIN_COV", "50"))
 
 # Stages 1-2 read the pipeline's alignment output; stages 3-4 only read the

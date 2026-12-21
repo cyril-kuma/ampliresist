@@ -341,7 +341,7 @@ ifelse(sum(vcf_tbl_all_varinfo$gene_check_temp)==0,
 ### Now filter SNPs by quality score, biallelic PASS status, and configured DP threshold
 
 # Per-SNP depth filter, matching the amplicon coverage threshold in stage 1 (50x
-# primary, --min_cov; 10x is the secondary sensitivity analysis). The pipeline
+# default, user-set with --min_cov). The pipeline
 # always passes it. Override with env var NANORAVE_MIN_DP.
 min_snp_dp <- as.numeric(Sys.getenv("NANORAVE_MIN_DP", unset = "50"))
 vcf_tbl_all_varinfo2 <- vcf_tbl_all_varinfo %>%

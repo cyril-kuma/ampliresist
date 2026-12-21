@@ -116,7 +116,7 @@
                     "default": 50,
                     "minimum": 1,
                     "description": "Amplicon median coverage AND per-SNP depth threshold",
-                    "help_text": "50x is the primary threshold (Girgis et al. 2023; Runtuwene et al. 2018). 10x, via -profile sensitivity_10x, is the secondary sensitivity analysis: it recovers more dhfr calls at the cost of confidence."
+                    "help_text": "User-chosen depth; the default is 50x, the depth used by the nano-rave developers and supported by Girgis et al. 2023 and Runtuwene et al. 2018. A lower value recovers more calls at the cost of confidence."
                 },
                 "mixed_min_frac": {
                     "type": "number",
