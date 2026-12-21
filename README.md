@@ -261,12 +261,13 @@ not been tested on a lab dilution series. Details: `docs/CALLABILITY.md`.
 | Parameter | Default | Notes |
 |---|---|---|
 | `--input` | *(required)* | Run samplesheet |
+| `--outdir` | `results` | Output folder. The default is the same for every depth, so a run with a different `--min_cov` (or a rerun) into the same folder replaces the earlier tables. Give each depth its own `--outdir`. |
 | `--cohort_name` | `DRAG1_cohort` | Names the pooled sample set in the analysis outputs |
 | `--variant_caller` | `clair3` | The validated path. `medaka_haploid` (the caller used in Girgis et al. 2023) and `freebayes` are inherited from upstream for VCF output only and **not validated for this assay**; the drug-resistance analysis needs Clair3. nano-rave's diploid `medaka` caller was dropped (no medaka release has both its command and `medaka_haploid_variant`). |
 | `--medaka_model` | none | Required for `medaka_haploid`. A medaka `*_variant_*` model name or file matching the basecaller, e.g. `r1041_e82_400bps_sup_variant_v4.3.0` (Dorado v4.3.0 SUP) or `r1041_e82_400bps_sup_variant_g615` (Guppy 6.x SUP). |
 | `--clair3_model` | `assets/references/clair3_models/r1041_e82_400bps_sup_v430` | Must match the basecaller chemistry and hold `pileup.pt` + `full_alignment.pt` (Clair3 2.x). Use `r1041_e82_400bps_sup_g615` for Guppy 6.x SUP R10.4.1 data. |
 | `--clair3_args` | `--no_phasing_for_fa --include_all_ctgs --haploid_precise` | The first two are **required**: Clair3's phasing/contig filters assume human chromosomes and emit no genotypes on small Pf amplicons. `--haploid_precise` because *P. falciparum* is haploid. |
-| `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. This is the user-chosen depth; 50 is the default, following the nano-rave developers (Girgis et al. 2023; Runtuwene et al. 2018). |
+| `--min_cov` | `50` | Amplicon median coverage **and** per-marker read depth threshold. This is the user-chosen depth; 50 is the default, following the nano-rave developers (Girgis et al. 2023; Runtuwene et al. 2018). The default `--outdir` does not depend on this value, so a run at another depth replaces the tables of an earlier run in the same folder; use a separate `--outdir` for each depth. |
 | `--mixed_min_frac` | `0.10` | Flag a panel call as mixed when the second most common base has at least this fraction of reads (`--mixed_rule pooled` only). The majority call and the frequencies do not depend on it. |
 | `--mixed_rule` | `pooled` | `pooled` (default) is the rule above. `strand` is the optional strand-resolved, background-guarded rule; see [Mixed calls](#mixed-calls). |
 | `--run_background_action` | `mask` | What happens to a run that fails the [run-level background check](#run-level-background-check): `mask` (its panel calls become NA), `report` (calls kept, labelled in the long tables) or `stop` (stage 13 fails). |

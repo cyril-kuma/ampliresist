@@ -34,6 +34,7 @@
                     "type": "string",
                     "format": "directory-path",
                     "description": "Output directory for results",
+                    "help_text": "The default is the same for every depth (--min_cov). A run with a different --min_cov, or a rerun, into the same folder replaces the earlier tables. Give each depth its own --outdir.",
                     "default": "results"
                 }
             }
@@ -116,7 +117,7 @@
                     "default": 50,
                     "minimum": 1,
                     "description": "Amplicon median coverage AND per-SNP depth threshold",
-                    "help_text": "User-chosen depth; the default is 50x, the depth used by the nano-rave developers and supported by Girgis et al. 2023 and Runtuwene et al. 2018. A lower value recovers more calls at the cost of confidence."
+                    "help_text": "User-chosen depth; the default is 50x, the depth used by the nano-rave developers and supported by Girgis et al. 2023 and Runtuwene et al. 2018. A lower value recovers more calls at the cost of confidence. The default --outdir does not depend on this value, so a run at another depth replaces the tables of an earlier run in the same folder; use a separate --outdir for each depth."
                 },
                 "mixed_min_frac": {
                     "type": "number",
