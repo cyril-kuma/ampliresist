@@ -47,9 +47,8 @@ amp_pos_raw <- read.csv(amp_pos_raw_fn)
 
 ### Set coverage threshold
 # CORRECTED 2026-06: minimum median amplicon coverage required to call markers.
-# 50x is the primary threshold (Girgis et al. 2023; Runtuwene et al. 2018); 10x is
-# the secondary sensitivity analysis (-profile sensitivity_10x). The pipeline always
-# passes --min_cov. Override with env var NANORAVE_MIN_COV.
+# 50x is the default (Girgis et al. 2023; Runtuwene et al. 2018); the user sets it
+# with --min_cov. The pipeline always passes --min_cov. Override with env var NANORAVE_MIN_COV.
 min_cov_threshold <- as.numeric(Sys.getenv("NANORAVE_MIN_COV", unset = "50"))
 
 ### Manipulations
@@ -798,7 +797,7 @@ cov_df_csp$cov_below_10pcnt <-
 
 
 #### Identify low coverage samples - ABSOLUTE coverage cutoff
-#### (min_cov_threshold is set above; canonical run uses >=50x, sensitivity configs may differ.)
+#### (min_cov_threshold is set above; default is >=50x; the user sets it with --min_cov.)
 	cov_df_crt$coverage_above_threshold <-
 	  ifelse(cov_df_crt$coverage_median >= min_cov_threshold,
 	         "TRUE", "FALSE")

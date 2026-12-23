@@ -2,6 +2,11 @@
 
 ## Unreleased: public end-to-end test (2026-12)
 
+- **Depth is one user setting, default 50x; the `sensitivity_10x` profile is
+  removed.** 50x follows the nano-rave developers. Choose a different depth with
+  `--min_cov`; there is no separate fixed 10x run. Use a separate `--outdir` for
+  each depth so runs do not overwrite each other.
+
 - **`-profile test` now runs on public data**: four published DRAG1 dried blood
   spots (Girgis et al. 2023, ENA PRJEB60231), one from each of the paper's DBS
   flowcells, two of them on barcode03. `tests/drag1_public/fetch_test_data.py`
