@@ -231,11 +231,8 @@ def main():
     # --- 5. optional scale comparison against a known-good per-run baseline --
     if a.baseline:
         print("\n5. SCALE vs BASELINE")
-        base = pathlib.Path(a.baseline)
-        # Older outputs may hold only the stage 15 copy of this table.
-        legacy = base / "04_summary/tables/summary_drug_resistance_frequencies_.csv"
-        old = read_csv(legacy if legacy.exists() else
-                       one(base / "03_frequencies", "drug_resistance_frequencies_*.csv"))
+        old = read_csv(one(pathlib.Path(a.baseline) / "03_frequencies",
+                           "drug_resistance_frequencies_*.csv"))
         old_gene = {r["gene"]: int(r["n_callable"])
                     for r in old if r["n_callable"] not in ("", "NA")}
         print(f"  baseline n_callable: {old_gene}")
