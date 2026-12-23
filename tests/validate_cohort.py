@@ -154,13 +154,10 @@ def main():
 
     # --- 2. frequencies ----------------------------------------------------
     print("\n2. FREQUENCIES")
-    freq = read_csv(res / "04_summary/tables/summary_drug_resistance_frequencies_.csv")
+    freq = read_csv(one(res / "03_frequencies", "drug_resistance_frequencies_*.csv"))
     nc = [int(r["n_callable"]) for r in freq if r["n_callable"] not in ("", "NA")]
     check(bool(nc) and max(nc) > 0,
           f"at least one marker is callable (max n_callable={max(nc) if nc else 0})")
-
-    names = {r["run_name"] for r in freq}
-    check("run" not in names, f"run_name is the cohort label, not the literal 'run' -> {names}")
 
     totals = {int(r["n_total"]) for r in freq if r["n_total"]}
     check(totals == {n_field},
@@ -234,8 +231,11 @@ def main():
     # --- 5. optional scale comparison against a known-good per-run baseline --
     if a.baseline:
         print("\n5. SCALE vs BASELINE")
-        old = read_csv(pathlib.Path(a.baseline) /
-                       "04_summary/tables/summary_drug_resistance_frequencies_.csv")
+        base = pathlib.Path(a.baseline)
+        # Older outputs may hold only the stage 15 copy of this table.
+        legacy = base / "04_summary/tables/summary_drug_resistance_frequencies_.csv"
+        old = read_csv(legacy if legacy.exists() else
+                       one(base / "03_frequencies", "drug_resistance_frequencies_*.csv"))
         old_gene = {r["gene"]: int(r["n_callable"])
                     for r in old if r["n_callable"] not in ("", "NA")}
         print(f"  baseline n_callable: {old_gene}")

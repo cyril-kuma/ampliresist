@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: no duplicate outputs (2026-12)
+
+- **`04_resistance/04_summary/` now holds only the two plots.** Its tables were
+  copies of stage 12-14 tables with at most a `run_name` column (the cohort name)
+  added. Use the originals: `01_coverage_qc/` for the two coverage tables (and the
+  former `pivoted/` copy), `03_frequencies/` for the drug-resistance and haplotype
+  tables, and `02_genotype_calls/` for the former `processed_genotypes/` tables.
+- **`03_variants/<run>/vcf_unzipped/` is no longer published.** It held the same
+  records as `vcf/*.vcf.gz`; `gunzip -k` gives the plain files.
+- An output directory from an earlier version keeps its old copies; use a new
+  `--outdir` for a clean one.
+
 ## Unreleased: public end-to-end test (2026-12)
 
 - **Depth is one user setting, default 50x; the `sensitivity_10x` profile is
