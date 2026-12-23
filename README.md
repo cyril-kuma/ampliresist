@@ -78,7 +78,7 @@ flowchart TD
 
 The drug-resistance steps produce amplicon coverage (12), base counts at every
 amplicon position (12b), genotype calls (13), resistance frequencies (14),
-summary tables (15) and conservative complexity-of-infection classifications (17).
+summary plots (15) and conservative complexity-of-infection classifications (17).
 
 **Panel markers are genotyped from read counts**, not from variant-caller records:
 the majority allele at the position is the call, a call is flagged *mixed* when
@@ -332,9 +332,11 @@ Every run writes the versions it actually used to `pipeline_info/software_versio
 <outdir>/
   01_qc/nanoplot/<run>/ , pycoqc/    per-flowcell QC
   02_coverage/<run>/                 *.bedGraph
-  03_variants/<run>/vcf/ , vcf_unzipped/
+  03_variants/<run>/vcf/             *.vcf.gz and indexes
+  03_variants/<run>/                 *_per_call.tsv
   04_resistance/                     pooled cohort
-    01_coverage_qc/  02_genotype_calls/  03_frequencies/  04_summary/
+    01_coverage_qc/  02_genotype_calls/  03_frequencies/
+    04_summary/                      plots only
     05_complexity/
   pipeline_info/                     timeline, report, trace, DAG, software_versions.yml
 ```

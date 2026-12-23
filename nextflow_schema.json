@@ -93,7 +93,7 @@
                 "drug_resistance": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Run the drug-resistance analysis stages (coverage QC, genotype calls, frequencies, summary tables)"
+                    "description": "Run the drug-resistance analysis stages (coverage QC, genotype calls, frequencies, summary plots)"
                 },
                 "samplesheet": {
                     "type": "string",

@@ -1,4 +1,5 @@
-// Stage 15 - merged summary tables (the Genetic Report Card view) for the cohort.
+// Stage 15 - summary plots for the cohort (coverage, drug-response call counts).
+// It writes no tables: those are published once by stages 12-14.
 //
 // Runs once over ALL flowcells pooled: resistance-allele frequencies are a
 // property of the sample set, not of a flowcell. The R stage keys samples on
@@ -12,7 +13,6 @@ process SUMMARY_TABLES {
 
     input:
     path coverage_qc
-    path genotype_calls
     path frequencies
     val  run_names
     path resources
@@ -24,7 +24,7 @@ process SUMMARY_TABLES {
     script:
     """
     mkdir -p run
-    cp -rL ${coverage_qc} ${genotype_calls} ${frequencies} run/
+    cp -rL ${coverage_qc} ${frequencies} run/
 
     export HOME="\$PWD"
     export NANORAVE_RUN_NAME='${params.cohort_name}'
@@ -43,6 +43,8 @@ process SUMMARY_TABLES {
 
     stub:
     """
-    mkdir -p 04_summary && touch 04_summary/stub.csv
+    mkdir -p 04_summary/coverage/plots 04_summary/tables/plots
+    touch 04_summary/coverage/plots/coverage_amplicon_run_summary.jpeg \\
+          04_summary/tables/plots/count_Summary_1_plot.jpeg
     """
 }

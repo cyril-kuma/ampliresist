@@ -4,7 +4,7 @@
  *
  * ONT amplicon variant calling and P. falciparum drug-resistance genotyping,
  * end to end in a single pipeline: raw flowcell output -> resistance-allele
- * frequencies and summary tables.
+ * frequencies and summary plots.
  *
  * Adapted from sanger-pathogens/nano-rave (C) 2022,2023 Genome Research Ltd.
  */

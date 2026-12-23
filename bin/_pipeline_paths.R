@@ -11,8 +11,8 @@
 #   02_genotype_calls/   stage 2 - DR genotype + k13 variant calls
 #   03_frequencies/      stage 3 - DR + haplotype frequency tables
 #     plots/                       and their plots
-#   04_summary/          stage 4 - merged summary tables
-#     coverage/ processed_genotypes/ tables/
+#   04_summary/          stage 4 - summary plots
+#     coverage/plots/ tables/plots/
 #
 # REMOVED 2026-07: the feasibility block (formerly 03_feasibility). It existed to
 # answer "can resistance alleles be genotyped from Pf-positive mosquito blood
@@ -37,7 +37,7 @@ nr_block_paths <- function(run_dir) {
     geno_freq       = file.path(run_dir, "03_frequencies"),
     geno_plots      = file.path(run_dir, "03_frequencies", "plots"),
 
-    # 04 - merged summaries (stage 4)
+    # 04 - summary plots (stage 4)
     geno_summarised = file.path(run_dir, "04_summary")
   )
 }

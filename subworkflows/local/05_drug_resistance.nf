@@ -2,7 +2,7 @@
 // 05 — Drug-resistance analysis, run ONCE over the pooled cohort.
 //
 //   BAMs ───────> 12b base counts ──┐
-//   bedGraphs ──> 12 amplicon coverage ──┬──> 14 frequencies ──> 15 summary tables
+//   bedGraphs ──> 12 amplicon coverage ──┬──> 14 frequencies ──> 15 summary plots
 //                                        │
 //   VCFs ───────> 13 genotype calls ─────┴──> 17 complexity of infection
 //                        │
@@ -62,7 +62,6 @@ workflow DRUG_RESISTANCE {
 
     SUMMARY_TABLES(
         AMPLICON_COVERAGE.out.block,
-        GENOTYPE_CALLS.out.block,
         RESISTANCE_FREQUENCIES.out.block,
         run_names, resources, samplesheet
     )

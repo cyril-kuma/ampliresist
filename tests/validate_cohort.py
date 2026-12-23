@@ -53,8 +53,9 @@ def read_csv(p):
 
 def one(d, pat):
     hits = sorted(pathlib.Path(d).glob(pat))
-    if not hits:
-        sys.exit(f"MISSING: {d}/{pat}")
+    if len(hits) != 1:
+        sys.exit(f"expected exactly one file matching {d}/{pat}, "
+                 f"found {len(hits)}: {[h.name for h in hits]}")
     return hits[0]
 
 
@@ -154,13 +155,10 @@ def main():
 
     # --- 2. frequencies ----------------------------------------------------
     print("\n2. FREQUENCIES")
-    freq = read_csv(res / "04_summary/tables/summary_drug_resistance_frequencies_.csv")
+    freq = read_csv(one(res / "03_frequencies", "drug_resistance_frequencies_*.csv"))
     nc = [int(r["n_callable"]) for r in freq if r["n_callable"] not in ("", "NA")]
     check(bool(nc) and max(nc) > 0,
           f"at least one marker is callable (max n_callable={max(nc) if nc else 0})")
-
-    names = {r["run_name"] for r in freq}
-    check("run" not in names, f"run_name is the cohort label, not the literal 'run' -> {names}")
 
     totals = {int(r["n_total"]) for r in freq if r["n_total"]}
     check(totals == {n_field},
@@ -222,9 +220,7 @@ def main():
 
     # --- 4. run-level background check -------------------------------------
     print("\n4. RUN BACKGROUND CHECK")
-    qc_files = sorted((res / "02_genotype_calls").glob("*_run_qc.csv"))
-    check(bool(qc_files), "run-level background check table (*_run_qc.csv) is present")
-    for r in (read_csv(qc_files[0]) if qc_files else []):
+    for r in read_csv(one(res / "02_genotype_calls", "*_run_qc.csv")):
         print(f"  {r['run']}: {r['status']}  (max share {r['max_share']}; {r['reasons'] or 'no notes'})")
         check(r["status"] != "FAIL",
               f"run {r['run']} passes the background check (genotypes safe to read per sample)")
@@ -234,8 +230,8 @@ def main():
     # --- 5. optional scale comparison against a known-good per-run baseline --
     if a.baseline:
         print("\n5. SCALE vs BASELINE")
-        old = read_csv(pathlib.Path(a.baseline) /
-                       "04_summary/tables/summary_drug_resistance_frequencies_.csv")
+        old = read_csv(one(pathlib.Path(a.baseline) / "03_frequencies",
+                           "drug_resistance_frequencies_*.csv"))
         old_gene = {r["gene"]: int(r["n_callable"])
                     for r in old if r["n_callable"] not in ("", "NA")}
         print(f"  baseline n_callable: {old_gene}")
