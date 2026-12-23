@@ -53,8 +53,9 @@ def read_csv(p):
 
 def one(d, pat):
     hits = sorted(pathlib.Path(d).glob(pat))
-    if not hits:
-        sys.exit(f"MISSING: {d}/{pat}")
+    if len(hits) != 1:
+        sys.exit(f"expected exactly one file matching {d}/{pat}, "
+                 f"found {len(hits)}: {[h.name for h in hits]}")
     return hits[0]
 
 
@@ -219,9 +220,7 @@ def main():
 
     # --- 4. run-level background check -------------------------------------
     print("\n4. RUN BACKGROUND CHECK")
-    qc_files = sorted((res / "02_genotype_calls").glob("*_run_qc.csv"))
-    check(bool(qc_files), "run-level background check table (*_run_qc.csv) is present")
-    for r in (read_csv(qc_files[0]) if qc_files else []):
+    for r in read_csv(one(res / "02_genotype_calls", "*_run_qc.csv")):
         print(f"  {r['run']}: {r['status']}  (max share {r['max_share']}; {r['reasons'] or 'no notes'})")
         check(r["status"] != "FAIL",
               f"run {r['run']} passes the background check (genotypes safe to read per sample)")
