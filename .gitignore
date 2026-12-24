@@ -26,6 +26,9 @@ test_data_public/
 docs/provenance/*
 !docs/provenance/README.md
 
+# Literature PDFs, kept locally only.
+docs/literature/
+
 # ---------------------------------------------------------------------------
 # Large binaries -- fetch these rather than versioning them.
 # ---------------------------------------------------------------------------
