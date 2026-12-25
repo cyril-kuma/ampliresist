@@ -25,9 +25,16 @@ for e in "${envs[@]}"; do
   img="$reg/ampliresist-${e//_/-}:$(declare_tag "$e")"
   echo "== $img ($(platforms "$e"))"
   # Index annotations: on GHCR the per-platform LABELs in Dockerfile.tool alone did
-  # not link the multi-platform packages to the repository.
+  # not link the multi-platform packages to the repository. Multi-platform builds only:
+  # a single-platform build may have no index (no attestations), and BuildKit then fails
+  # with "index annotations not supported for single platform export".
+  annotations=()
+  case $(platforms "$e") in *,*) annotations=(
+    --annotation "index:org.opencontainers.image.source=$SOURCE"
+    --annotation "index:org.opencontainers.image.description=ampliresist: $e environment (envs/$e.yml)") ;;
+  esac
+  # ${a[@]+...}: an empty array is an "unbound variable" under set -u in macOS bash 3.2
   docker buildx build --builder "${BUILDER:-desktop-linux}" --platform "$(platforms "$e")" --build-arg ENV="$e" \
-    --annotation "index:org.opencontainers.image.source=$SOURCE" \
-    --annotation "index:org.opencontainers.image.description=ampliresist: $e environment (envs/$e.yml)" \
+    ${annotations[@]+"${annotations[@]}"} \
     -f containers/Dockerfile.tool -t "$img" --load .
 done

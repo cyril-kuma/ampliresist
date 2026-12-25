@@ -18,6 +18,7 @@ printf '%s\t' "$@" >> "$DOCKER_LOG"; printf '\n' >> "$DOCKER_LOG"
 STUB
 chmod +x "$TMP/bin/docker"
 export DOCKER_LOG="$TMP/calls.log"
+unset PLATFORM BUILDER   # the caller's settings must not change what is tested
 
 run(){ : > "$DOCKER_LOG"; PATH="$TMP/bin:$PATH" "$HERE/containers/build_images.sh" "$@" > "$TMP/out" 2>&1; }
 has(){ grep -qF -- "$1" "$DOCKER_LOG"; }   # literal match against the logged arguments
@@ -40,9 +41,21 @@ else no "build_images.sh bedtools failed: $(cat "$TMP/out")"; fi
 if run ghcr.io/cyril-kuma medaka minimap2_samtools; then
   has "-t${TAB}ghcr.io/cyril-kuma/ampliresist-medaka:1.11.3${TAB}" && grep -qF -- "--platform${TAB}linux/amd64${TAB}" <<<"$(grep -F -- "ampliresist-medaka:" "$DOCKER_LOG")" \
     && ok "medaka is amd64 only" || no "medaka platform wrong"
+  grep -F -- "ampliresist-medaka:" "$DOCKER_LOG" | grep -qF -- "--annotation" \
+    && no "medaka (single platform) has index annotations" || ok "medaka (single platform) has no index annotations"
   has "-t${TAB}ghcr.io/cyril-kuma/ampliresist-minimap2-samtools:2.31-1.25${TAB}" \
     && ok "underscore env name becomes a hyphenated image name" || no "minimap2_samtools tag wrong"
 else no "build_images.sh medaka minimap2_samtools failed: $(cat "$TMP/out")"; fi
+
+# BuildKit rejects index annotations when a single-platform build has no index.
+if PLATFORM=linux/arm64 BUILDER=default run ghcr.io/cyril-kuma bedtools medaka; then
+  bed="$(grep -F -- "ampliresist-bedtools:" "$DOCKER_LOG")"; med="$(grep -F -- "ampliresist-medaka:" "$DOCKER_LOG")"
+  grep -qF -- "--platform${TAB}linux/arm64${TAB}" <<<"$bed" && ok "PLATFORM selects one platform" || no "PLATFORM ignored: $bed"
+  grep -qF -- "--platform${TAB}linux/amd64${TAB}" <<<"$med" && ok "PLATFORM does not change medaka" || no "medaka platform wrong: $med"
+  grep -qF -- "--builder${TAB}default${TAB}" <<<"$bed" && ok "BUILDER selects the builder" || no "BUILDER ignored: $bed"
+  has "--annotation" && no "single-platform build has index annotations" || ok "single-platform builds have no index annotations"
+  has "${TAB}${TAB}" && no "empty argument passed to docker" || ok "no empty argument in place of the annotations"
+else no "build_images.sh with PLATFORM failed: $(cat "$TMP/out")"; fi
 
 if run example.org/mirror python; then
   has "-t${TAB}example.org/mirror/ampliresist-python:3.14.10${TAB}" && ok "registry argument prefixes the tag" || no "registry prefix ignored"
