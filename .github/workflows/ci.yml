@@ -40,7 +40,7 @@ jobs:
       - name: Shell tests
         run: |
           set -e
-          for t in tests/test_run_discovery.sh tests/test_run_guard.sh tests/test_clair3_provenance.sh; do echo "== $t"; bash "$t"; done
+          for t in tests/test_run_discovery.sh tests/test_run_guard.sh tests/test_clair3_provenance.sh tests/test_build_images.sh; do echo "== $t"; bash "$t"; done
 
   # Static checks: cheap, and they catch the typo that otherwise only shows up
   # 40 minutes into a real run.

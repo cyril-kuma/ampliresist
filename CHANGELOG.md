@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: public container images (2026-12)
+
+- **The ten `ghcr.io/cyril-kuma/ampliresist-*` images are public**, so `-profile docker`
+  needs no local build. On Apple silicon, pull the amd64-only pycoQC and medaka
+  images once with `--platform linux/amd64` (README, *Container images*).
+- `containers/build_images.sh` annotates the index of multi-platform images with the
+  repository URL, for GHCR's package-to-repository link. Single-platform builds get
+  no annotation, because BuildKit rejects it when the build has no index.
+  `tests/test_build_images.sh` covers both.
+
 ## Unreleased: no duplicate outputs (2026-12)
 
 - **`04_resistance/04_summary/` now holds only the two plots.** Its tables were
@@ -110,6 +120,7 @@
 - **README states the container-image situation**: the `ghcr.io/cyril-kuma/ampliresist-*`
   images are not anonymously pullable, so users must build them
   (`containers/build_images.sh`), use their own registry, or use `-profile conda`.
+  (Superseded: the images are public since 2026-12-25, see the top entry.)
 - **Clair3 model provenance describes the files Clair3 2.0.6 loads.**
   `assets/references/clair3_models/PROVENANCE.md` and `PROVENANCE.sha256` described
   the Clair3 1.x TensorFlow layout and the removed `hkubal/clair3` image, and their
