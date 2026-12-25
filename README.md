@@ -121,8 +121,9 @@ stops and names the missing `run/barcode`.
 # from the repository root
 nextflow run . --help                      # every parameter, grouped
 
-# 1. wiring check in seconds (no data needed beyond a runs.csv). The per-tool images
-#    are public and pulled when first needed; on Apple silicon see "Container images"
+# 1. wiring check (no data needed beyond a runs.csv). The first -profile docker run
+#    downloads the public per-tool images; once they are present it takes seconds.
+#    On Apple silicon see "Container images"
 nextflow run . -profile docker -stub-run --input runs.csv --samplesheet samplesheet.xlsx
 
 # 2. build the run samplesheet by scanning a data directory
@@ -280,7 +281,8 @@ The module `container` lines name `ghcr.io/cyril-kuma/ampliresist-<tool>:<versio
 (ten images, listed under *Software versions*). **All ten are public**: `-profile docker`
 pulls what it needs, with no login and no build. Checked on 2026-12-25 with
 anonymous requests: every manifest and layer is readable. The images hold
-the tools (medaka with its packaged models), no study data and no Clair3 model.
+the tools and the public models packaged with them (medaka, Clair3), no study data;
+the Clair3 model this pipeline uses is not included and must be downloaded.
 
 **On an ARM machine (Apple silicon), pull the pycoQC and medaka images once by hand.**
 They exist for `linux/amd64` only, and Docker refuses them there (`no matching
@@ -397,7 +399,7 @@ is not confirmed.
 
 | | |
 |---|---|
-| `nextflow run . -profile docker -stub-run …` | validates the whole channel topology in seconds |
+| `nextflow run . -profile docker -stub-run …` | validates the whole channel topology, in seconds once the images are present |
 | `nextflow run . -profile test,docker` | **public** end-to-end run on four published DRAG1 blood spots (Girgis et al. 2023, ENA PRJEB60231), one per flowcell, about 3 minutes. Fetch the reads and the Clair3 model first with `tests/drag1_public/fetch_test_data.py`; then `tests/drag1_public/check_results.py --outdir results_test` passes or fails the run against answers that do not come from the pipeline (a reads-only recount and the paper's Table 2). Runbook for a fresh machine: [docs/PUBLIC_TEST.md](docs/PUBLIC_TEST.md). |
 | `nextflow run . -profile test_private,docker` | the earlier run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). **That data is study data and is not distributed**, so this only works where it exists locally. |
 | `python3 tests/drag1_public/test_check_results.py` | the public test's checker passes a faithful result and fails each injected fault; no reads or containers |
@@ -410,7 +412,7 @@ is not confirmed.
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above (except the public checker's self-test and `tests/test_build_images.sh`), lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
+GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above (except the public checker's self-test), lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
 
 ## Layout
 
