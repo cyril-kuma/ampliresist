@@ -88,8 +88,8 @@ Resources:
   - about 20 GB for the seven images the test uses (35 GB if you build all ten);
   - 62 MB for the reads and 20 MB for the Clair3 model;
   - about 0.5 GB for `work/`.
-- **Network:** ENA (or NCBI), the Clair3 model server, and conda-forge/bioconda
-  while the images build.
+- **Network:** ENA (or NCBI), the Clair3 model server, and ghcr.io (or
+  conda-forge/bioconda if you build the images).
 
 Install Java and Nextflow:
 
@@ -123,10 +123,10 @@ pull one:
 docker pull ghcr.io/cyril-kuma/ampliresist-python:3.14.10
 ```
 
-**If the pull succeeds**, the images have been published and Nextflow pulls the
-rest by itself. Go to step 4.
+The images are public (checked without a login on 2026-12-25), so this should
+succeed. Nextflow then pulls the rest by itself. Go to step 4.
 
-**If it says `denied`** (the state on 2026-12-19), build the images locally. Only
+**If you cannot pull**, or want your own copies, build the images locally. Only
 seven are needed for this test:
 
 ```bash
@@ -149,8 +149,9 @@ uses the local copies. Check that all seven are there:
 docker images | grep ampliresist
 ```
 
-Each image is a conda solve plus a download, so a first build takes a while. Its
-duration was not measured for this runbook.
+Each image is a conda solve plus a download. From an empty build cache on the
+maintainer's Mac, bedtools (one of the smallest) took about 1 minute for arm64;
+the larger images of this test were not timed.
 
 ## 4. Reads and models
 
@@ -220,7 +221,7 @@ itself, and needs no reads or Docker.
 |---|---|
 | `Preflight validation failed: Clair3 model file missing` | Step 4 did not finish: re-run `fetch_test_data.py`. |
 | `--input ... does not exist` / `--samplesheet not found` | The reads were not fetched into `test_data_public/`. If you used `--dest`, pass `--input <dest>/runs.csv --samplesheet <dest>/samplesheet.xlsx`. |
-| `pull access denied` / `denied` at the first task | Images are neither pullable nor built: step 3. |
+| `pull access denied` / `denied` at the first task | The image could not be pulled and is not built locally: step 3. |
 | Docker `exec format error` | An image was built for the other CPU architecture: rebuild with the right `PLATFORM`. |
 | A task killed with exit 137 | Docker has too little memory: give it more, or pass `-c` with a lower `executor.queueSize` so fewer tasks run at once. Settings below 6 CPUs / 11.6 GB have not been tried. |
 | ENA downloads stall | `fetch_test_data.py --source ncbi`. |
@@ -241,11 +242,20 @@ already built locally):
 - `PLATFORM=linux/arm64 containers/build_images.sh` on one image (htslib, from
   the build cache), under a throwaway tag.
 
+Done on 2026-12-25 on the same Mac:
+
+- `containers/build_images.sh` under throwaway tags: bedtools for arm64 and medaka
+  (amd64 only) from an empty build cache, then bedtools for both platforms. The
+  same builds also pass with attestations switched off, where BuildKit rejects
+  index annotations on a single platform.
+- Anonymous access to all ten images on GHCR: every manifest and layer is readable
+  without a login.
+
 Not run:
 
 - Any Docker setting smaller than 6 CPUs / 11.6 GB (for example 4 CPUs / 8 GB).
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
   is untested there.
-- An image build from scratch: its time and disk use are estimates.
-- A pull from GHCR, because the images are not public yet.
+- A from-scratch build of the seven images of this test: the disk use is an estimate.
+- This test on a machine that has to download the images from GHCR.
 - The `singularity` and `conda` profiles with this test.

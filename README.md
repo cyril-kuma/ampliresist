@@ -121,11 +121,8 @@ stops and names the missing `run/barcode`.
 # from the repository root
 nextflow run . --help                      # every parameter, grouped
 
-# 0. one-off: build the per-tool images locally (they are NOT pullable, see
-#    "Container images" below)
-containers/build_images.sh
-
-# 1. wiring check in seconds (no data needed beyond a runs.csv)
+# 1. wiring check in seconds (no data needed beyond a runs.csv). The per-tool images
+#    are public and pulled when first needed; on Apple silicon see "Container images"
 nextflow run . -profile docker -stub-run --input runs.csv --samplesheet samplesheet.xlsx
 
 # 2. build the run samplesheet by scanning a data directory
@@ -272,7 +269,7 @@ not been tested on a lab dilution series. Details: `docs/CALLABILITY.md`.
 | `--mixed_rule` | `pooled` | `pooled` (default) is the rule above. `strand` is the optional strand-resolved, background-guarded rule; see [Mixed calls](#mixed-calls). |
 | `--run_background_action` | `mask` | What happens to a run that fails the [run-level background check](#run-level-background-check): `mask` (its panel calls become NA), `report` (calls kept, labelled in the long tables) or `stop` (stage 13 fails). |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
-| `--container_registry` | `ghcr.io/cyril-kuma` | Registry prefix of the per-tool images. The default is not publicly pullable; build locally or point this at your own registry (see *Container images*). |
+| `--container_registry` | `ghcr.io/cyril-kuma` | Registry prefix of the per-tool images. The default is public; point this at your own registry to use a mirror (see *Container images*). |
 | `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
 
 Parameters are validated against `nextflow_schema.json` before any work starts.
@@ -280,30 +277,34 @@ Parameters are validated against `nextflow_schema.json` before any work starts.
 ## Container images
 
 The module `container` lines name `ghcr.io/cyril-kuma/ampliresist-<tool>:<version>`
-(ten images, listed under *Software versions*). **Those images are not publicly
-available, and the pipeline does not build them for you.** Checked on 2026-12-18
-against the GHCR registry API with an anonymous (no-login) request: all ten were
-refused (`DENIED`), exactly as a name that does not exist is. From outside, a
-package that was never pushed and one that is private look the same, so which of
-the two it is could not be told. Either way a fresh machine cannot pull them, and
-`-profile docker` on one fails at the first process with an image-pull error.
+(ten images, listed under *Software versions*). **All ten are public**: `-profile docker`
+pulls what it needs, with no login and no build. Checked on 2026-12-25 with
+anonymous requests: every manifest and layer is readable. The images hold
+the tools (medaka with its packaged models), no study data and no Clair3 model.
 
-To run the pipeline you must do one of:
+**On an ARM machine (Apple silicon), pull the pycoQC and medaka images once by hand.**
+They exist for `linux/amd64` only, and Docker refuses them there (`no matching
+manifest for linux/arm64`) unless the platform is named. pycoQC runs only for runs
+with a sequencing summary, medaka only with `--variant_caller medaka_haploid`:
 
-1. **Build the images locally** (needs Docker with `buildx`; pushes nothing):
+```bash
+docker pull --platform linux/amd64 ghcr.io/cyril-kuma/ampliresist-pycoqc:2.5.2
+docker pull --platform linux/amd64 ghcr.io/cyril-kuma/ampliresist-medaka:1.11.3
+```
+
+Instead of the published images you can:
+
+1. **Build them locally** (needs Docker with `buildx`; pushes nothing):
    `containers/build_images.sh` builds all ten from `envs/*.yml` and tags them
    exactly as the modules expect, so `-profile docker` then uses your local copies.
    It builds `linux/arm64,linux/amd64` (medaka and pycoQC: `linux/amd64` only) with
-   the buildx builder `desktop-linux`; set `BUILDER=<name>` to use another builder.
+   the buildx builder `desktop-linux`; set `BUILDER=<name>` to use another builder
+   and `PLATFORM=<platform>` to build one platform.
    One image only: `containers/build_images.sh ghcr.io/cyril-kuma clair3`.
 2. **Use your own registry or a mirror**: build with
    `containers/build_images.sh <registry>`, push them yourself, and run with
-   `--container_registry <registry>`. The `singularity` profile pulls from the
-   registry, so it needs this route (or images already cached) rather than local builds.
+   `--container_registry <registry>`.
 3. **Skip containers**: `-profile conda` builds the same `envs/*.yml` (Linux only).
-
-The maintainer has not published the images; until they do, route 1 is the
-supported path.
 
 ## Software versions
 
@@ -403,12 +404,13 @@ is not confirmed.
 | `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
 | `tests/test_clair3_provenance.sh` | the Clair3 checksum file lists exactly the two Clair3 2.x files (`pileup.pt`, `full_alignment.pt`) for each documented model, is well formed with no TensorFlow files, and matches any model folder already downloaded |
+| `tests/test_build_images.sh` | `containers/build_images.sh` asks Docker for the right tag, platforms and annotations and never pushes; uses a stub `docker`, builds nothing |
 | `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
 | `Rscript tests/test_run_background.R` · `tests/test_call_class.R` | the run-level background check, on synthetic cells shaped on the published DBS (clean run, strand noise, real mixtures, injected shared contamination, controls); the Clair3 record classes (a clonal control call is kept at a recurrent-heterozygous position; only an intermediate-AF het is NA there) |
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above (except the public checker's self-test), lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
+GitHub Actions (`.github/workflows/ci.yml`) runs the container-free tests above (except the public checker's self-test and `tests/test_build_images.sh`), lint, and `tests/test_stub_run.sh` on every pull request and every push to `main`. Runs on the published or study data stay manual.
 
 ## Layout
 
@@ -447,7 +449,7 @@ docs/                    workflow.mmd/.png, analysis policy, marker catalogue, p
   before a long run, not during one.
 - Editing `nextflow.config` also invalidates the cache; use `-c my.config` for
   one-off overrides.
-- The `ghcr.io/cyril-kuma/ampliresist-*` images are not pullable (see *Container images*): build them locally with `containers/build_images.sh`.
+- On Apple silicon the pycoQC and medaka images must be pulled once with `--platform linux/amd64` (see *Container images*).
 
 ## Citations
 
