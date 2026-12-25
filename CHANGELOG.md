@@ -120,6 +120,7 @@
 - **README states the container-image situation**: the `ghcr.io/cyril-kuma/ampliresist-*`
   images are not anonymously pullable, so users must build them
   (`containers/build_images.sh`), use their own registry, or use `-profile conda`.
+  (Superseded: the images are public since 2026-12-25, see the top entry.)
 - **Clair3 model provenance describes the files Clair3 2.0.6 loads.**
   `assets/references/clair3_models/PROVENANCE.md` and `PROVENANCE.sha256` described
   the Clair3 1.x TensorFlow layout and the removed `hkubal/clair3` image, and their
