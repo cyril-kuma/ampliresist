@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: the negative control is judged against the run's own depth (2027-01)
+
+- **Stage 13 fails a run whose negative control is over a relative cutoff.** At each
+  assessed position the NC's depth (the run's NCs summed) is compared with the
+  median depth of the eligible field samples. An NC at >= 5% of it and with >= 10
+  reads fails the run, even with no flagged position; the reason names `gene:pos`
+  and the percentage. This replaces the fixed 10-read "carries the shared allele"
+  line and the "NC reaches `--min_cov`" line, which only added reasons and never
+  changed a verdict. Published NCs hold 0.7-3% of a positive sample's depth, which
+  is background (Early 2019; Holzschuh 2024; de Cesare 2024); Girgis 2023 analysed
+  no NC. No new parameter.
+- `*_run_background_check.csv` gains `nc_frac_of_field` and `nc_over` and loses
+  `nc_carries`; `*_run_qc.csv` gains `nc_max_frac_of_field` and `nc_over_cutoff` and
+  loses `nc_carries_shared` and `nc_reaches_min_depth`. `nc_depth`, the per-base NC
+  reads and `nc_max_depth` are kept. A run with no NC still reads `no negative
+  control in this run`, with the new columns NA.
+
 ## Unreleased: one mixed-call rule (2027-01)
 
 - **`--mixed_rule` is removed, with the strand-resolved rule and its per-strand

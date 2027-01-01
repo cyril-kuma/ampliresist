@@ -28,12 +28,17 @@
 #   flagged  share of eligible field barcodes that carry it >= share.
 #   run      FAIL when any position is flagged; NOT_ASSESSABLE when no position
 #            could be assessed (never a silent pass); PASS otherwise.
-#   negative control  evidence: its reads of each of the two bases at every reported
-#            position (the run's NCs summed). At a flagged position, an NC with
-#            >= nc_min_reads reads of either base "carries the shared allele" and is
-#            named as a reason for the failure: which base is the shared DNA cannot
-#            be told from the field samples, and a clean NC holds no Pf reads.
-#            An NC that reaches min_depth at any scanned position is reported.
+#   negative control  judged against the run's own depth. At each assessed position
+#            the NC's depth (the run's NCs summed) is divided by the median depth of
+#            the eligible field barcodes. The NC is over the cutoff there when that
+#            fraction is >= nc_frac (0.05) and it has >= nc_min_reads (10) reads: a
+#            few reads are expected in a real NC (published NCs hold 5-62 reads,
+#            0.7-3% of a positive sample), so the cutoff scales with the run's depth.
+#            nc_over "fail" (default): any position over the cutoff fails the run,
+#            also with no flagged position, and the reason names gene:pos and the
+#            percentage. "report": the NC is named in the reasons, status unchanged.
+#            Its reads of each of the two bases at every reported position are
+#            evidence. Refs: Girgis 2023, Early 2019, Holzschuh 2024, de Cesare 2024.
 #   positive control  evidence only: its fraction of the two bases at each flagged
 #            position. It never clears a run.
 #
@@ -63,13 +68,14 @@ nr_amplicon_windows <- function(path) {
 
 nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 0.05,
                               share = 0.80, min_strand = 20, min_barcodes = 5,
-                              nc_min_reads = 10, genes = NR_RUN_BG_GENES) {
+                              nc_min_reads = 10, nc_frac = 0.05, nc_over = "fail", genes = NR_RUN_BG_GENES) {
+  if (!nc_over %in% c("fail", "report")) stop("nc_over must be 'fail' or 'report', got '", nc_over, "'")
   stopifnot(all(c("run", "ont_barcode", "sample_id", "role") %in% names(samples)),
             all(c("gene", "amplicon_start", "amplicon_end") %in% names(windows)))
   fwd <- c("A", "C", "G", "T"); rev <- c("a", "c", "g", "t")
   pos_cols <- c("run", "gene", "pos", "base_1", "base_2", "n_eligible", "n_carrying",
                 "share", "median_minor_frac", "flagged", "nc_depth", "nc_reads_base_1",
-                "nc_reads_base_2", "nc_carries", "pc_depth", "pc_frac_base_1")
+                "nc_reads_base_2", "nc_frac_of_field", "nc_over", "pc_depth", "pc_frac_base_1")
   empty_pos <- as.data.frame(setNames(replicate(length(pos_cols), logical(), simplify = FALSE),
                                       pos_cols))
 
@@ -107,9 +113,11 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
                  n_eligible = nrow(f), n_carrying = sum(carries),
                  share = round(mean(carries), 4),
                  median_minor_frac = round(stats::median(pmin(pooled[, 1], pooled[, 2])), 4),
+                 field_median_depth = stats::median(f$depth_fwd + f$depth_rev),
                  stringsAsFactors = FALSE)
     })
-    p <- if (length(out)) do.call(rbind, out) else empty_pos[, 1:9]
+    p <- if (length(out)) do.call(rbind, out) else
+      cbind(empty_pos[, 1:9], field_median_depth = numeric())
     p$flagged <- p$share >= share
     # Controls: evidence at every reported position (the run's controls of a role summed).
     ctrl <- function(cx, gene, pos, b) {
@@ -123,12 +131,12 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
       ncv <- t(mapply(function(g, q, b1, b2) ctrl(nc, g, q, c(b1, b2)), p$gene, p$pos, p$base_1, p$base_2))
       pcv <- t(mapply(function(g, q, b1, b2) ctrl(pc, g, q, c(b1, b2)), p$gene, p$pos, p$base_1, p$base_2))
       p$nc_depth <- ncv[, "depth"]; p$nc_reads_base_1 <- ncv[, "n1"]; p$nc_reads_base_2 <- ncv[, "n2"]
-      # Either base: which of the two is the shared DNA cannot be told from the field
-      # samples (it may be the majority), and a clean NC holds no Pf reads at all.
-      p$nc_carries <- if (any(roles == "negative"))
-        p$flagged & (p$nc_reads_base_1 + p$nc_reads_base_2) >= nc_min_reads else NA
+      has_nc <- any(roles == "negative")
+      p$nc_frac_of_field <- if (has_nc) round(p$nc_depth / p$field_median_depth, 4) else NA_real_
+      p$nc_over <- if (has_nc) p$nc_depth >= nc_min_reads & p$nc_depth / p$field_median_depth >= nc_frac else NA
       p$pc_depth <- pcv[, "depth"]
       p$pc_frac_base_1 <- if (any(roles == "positive")) round(pcv[, "frac1"], 4) else NA_real_
+      p$field_median_depth <- NULL
     } else p <- empty_pos
     rownames(p) <- NULL
 
@@ -143,12 +151,17 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
     if (nrow(fl) > 0)
       reasons <- c(reasons, sprintf("shared allele pattern in >= %.0f%% of field barcodes at %s",
                                     100 * share, paste0(fl$gene, ":", fl$pos, collapse = ", ")))
-    nc_carries_any <- if (n_nc > 0) any(p$nc_carries, na.rm = TRUE) else NA
-    if (isTRUE(nc_carries_any))
-      reasons <- c(reasons, sprintf("negative control carries the shared allele (>= %d reads) at %s",
-                                    nc_min_reads, paste0(fl$gene[fl$nc_carries], ":", fl$pos[fl$nc_carries], collapse = ", ")))
-    if (n_nc > 0 && nc_max >= min_depth)
-      reasons <- c(reasons, sprintf("negative control reaches %d reads at a scanned position (max %d)", min_depth, nc_max))
+    nc_over_any <- if (n_nc > 0 && nrow(p) > 0) any(p$nc_over) else NA
+    nc_max_frac <- if (n_nc > 0 && nrow(p) > 0) max(p$nc_frac_of_field) else NA_real_
+    if (isTRUE(nc_over_any)) {
+      ov <- p[p$nc_over, ]
+      reasons <- c(reasons, sprintf("negative control over the cutoff (>= %.0f%% of the field median depth and >= %d reads) at %s%s",
+                                    100 * nc_frac, nc_min_reads,
+                                    paste0(ov$gene, ":", ov$pos, " (", sprintf("%.1f%%", 100 * ov$nc_frac_of_field), ", ",
+                                           ov$nc_depth, " reads)", collapse = ", "),
+                                    if (nc_over == "fail") "" else "; status unchanged (nc_over = report)"))
+      if (nc_over == "fail" && status != "FAIL") status <- "FAIL"
+    }
     if (n_nc == 0) reasons <- c(reasons, "no negative control in this run")
     run_rows[[r]] <- data.frame(
       run = r, status = status,
@@ -157,8 +170,7 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
                                                " share ", fl$share, collapse = "; ") else "",
       max_share = if (nrow(p)) max(p$share) else NA_real_,
       n_negative_controls = n_nc, nc_max_depth = nc_max,
-      nc_reaches_min_depth = if (n_nc > 0) nc_max >= min_depth else NA,
-      nc_carries_shared = nc_carries_any,
+      nc_max_frac_of_field = nc_max_frac, nc_over_cutoff = nc_over_any,
       n_positive_controls = n_pc,
       reasons = paste(reasons, collapse = "; "),
       stringsAsFactors = FALSE)

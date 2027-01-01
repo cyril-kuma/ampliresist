@@ -210,12 +210,17 @@ before writing any per-sample table (`bin/_run_background.R`):
   per strand, and **carries** the position's shared pattern when both of the two most
   common bases hold >= 5% of the reads on **each** strand;
 - a position is **flagged** when >= 80% of at least 5 eligible field samples carry it;
-- the run is `FAIL` (any position flagged), `NOT_ASSESSABLE` (no position had 5
+- the run is `FAIL` (any position flagged, or the NC over its cutoff), `NOT_ASSESSABLE` (no position had 5
   eligible samples; never a silent pass) or `PASS`.
 
-The negative control (`NC`) is evidence: at a flagged position, >= 10 reads of
-either base mean it carries the shared allele, which is named as a reason; an NC
-reaching `--min_cov` is reported. Positive controls are evidence only. A failing run
+The negative control (`NC`) is judged against the run's own depth: at each assessed
+position its depth (the run's NCs summed) as a fraction of the eligible field
+samples' median depth is `nc_frac_of_field`. The NC is over the cutoff where that
+is >= 5% and it has >= 10 reads, and any such position fails the run, even with no
+flagged position; the reason names `gene:pos` and the percentage. A few reads in an
+NC are expected (published NCs hold 0.7-3% of a positive sample's depth: Early 2019,
+Holzschuh 2024, de Cesare 2024), so the cutoff scales with depth. A run with no NC
+is reported, not failed. Positive controls are evidence only. A failing run
 is masked by default: every panel call of that run becomes NA with call `run failed
 background check` (read counts kept), so frequencies and haplotypes leave it out.
 `--run_background_action report` keeps the calls and labels them, and stage 14 then
