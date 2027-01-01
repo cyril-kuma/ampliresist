@@ -29,7 +29,7 @@ process GENOTYPE_CALLS {
     mkdir -p input/base_counts
     cp -L *.base_counts.tsv input/base_counts/
     mkdir -p input/k13_phasing
-    for f in *.k13_marker_support.tsv *.k13_read_codons.tsv.gz; do [ -e "\$f" ] && cp -L "\$f" input/k13_phasing/; done || true
+    cp -L *.k13_marker_support.tsv *.k13_read_codons.tsv.gz input/k13_phasing/
 
     export HOME="\$PWD"
     export NANORAVE_RUN_NAME='${params.cohort_name}'

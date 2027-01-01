@@ -57,7 +57,7 @@ workflow DRUG_RESISTANCE {
     K13_PHASING(bams.filter { meta, _bam, _bai -> meta.gene == 'k13' }, resources)
 
     GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, PANEL_PILEUP.out.counts.collect(),
-                   K13_PHASING.out.support.mix(K13_PHASING.out.codons).collect().ifEmpty([]),   // [] when the manifest has no k13 amplicon
+                   K13_PHASING.out.support.mix(K13_PHASING.out.codons).collect(),
                    run_names, resources, samplesheet)
 
     RESISTANCE_FREQUENCIES(

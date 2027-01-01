@@ -15,7 +15,10 @@
 #                    "similar in most samples": both alleles must be present)
 #   run_background   a marker carried by >= share of >= min_barcodes eligible field
 #                    barcodes of a run (callable reads >= min_depth) is run background
-#   nc_carries       the run's negative control holds >= nc_min_reads of the marker
+#   nc_carries       the run's negative control holds >= nc_min_reads of the marker and
+#                    >= nc_min_frac of the median callable reads of the run's eligible field
+#                    barcodes at that codon (the panel's negative-control cutoff, relative to
+#                    the run's own depth: a fixed count is crossed by a deep run's cross-talk)
 #   excluded         run_background or nc_carries: dropped from phasing, its rows labelled
 #
 # Haplotypes: the markers that are above_threshold and not excluded in a barcode are
@@ -38,7 +41,7 @@ nr_k13_parse <- function(aa_change) {
 # samples: run, ont_barcode, sample_id, role.   run_qc: run, status (or NULL).
 nr_k13_phasing <- function(support, codons, samples, run_qc = NULL, min_depth = 50,
                            min_frac = 0.10, min_alt_reads = 5, floor = 0.05, share = 0.80,
-                           min_barcodes = 5, nc_min_reads = 10) {
+                           min_barcodes = 5, nc_min_reads = 10, nc_min_frac = 0.05) {
   x <- merge(support, samples[, c("run", "ont_barcode", "sample_id", "role")],
              by = c("run", "ont_barcode"))
   x$mut_fraction <- ifelse(x$callable_reads > 0, x$mut_reads / x$callable_reads, NA_real_)
@@ -54,7 +57,11 @@ nr_k13_phasing <- function(support, codons, samples, run_qc = NULL, min_depth = 
       f <- x[i & x$role == "field" & x$callable_reads >= min_depth, ]
       if (nrow(f) >= min_barcodes && mean(f$carries) >= share) x$run_background_marker[i] <- TRUE
       nc <- x[i & x$role == "negative", ]
-      if (nrow(nc) && sum(nc$mut_reads) >= nc_min_reads) x$nc_carries[i] <- TRUE
+      if (nrow(nc)) {
+        nc_reads <- sum(nc$mut_reads)
+        field_depth <- if (nrow(f)) median(f$callable_reads) else 0   # no eligible field barcode: the fixed count alone
+        if (nc_reads >= nc_min_reads && nc_reads >= nc_min_frac * field_depth) x$nc_carries[i] <- TRUE
+      }
     }
   }
   x$excluded <- x$run_background_marker | x$nc_carries

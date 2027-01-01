@@ -83,6 +83,16 @@ check("negative control with >= 10 C580Y reads: marker excluded in the run",
       all(o2$support$nc_carries[o2$support$aa_change == "C580Y"]) &&
       !any(o2$support$phased_marker[o2$support$aa_change == "C580Y"]))
 
+# NC cross-talk under the relative cutoff (12 reads is 0.4% of a 3,000-read field barcode):
+# the marker stays phased; the same 12 reads against 200-read barcodes exclude it (above)
+support4 <- rbind(sup_rows("R1", "barcode01", 3000, list(C580Y = 1500)),
+                  do.call(rbind, lapply(bcs[2:6], function(b) sup_rows("R1", b, 3000, list()))),
+                  sup_rows("R1", "barcode07", 3000, list(C580Y = 12)))
+o4 <- nr_k13_phasing(support4, codons, samples)
+check("NC cross-talk of 12 reads under 5% of the run's depth does not exclude the marker",
+      !any(o4$support$nc_carries[o4$support$aa_change == "C580Y"]) &&
+      o4$support$phased_marker[o4$support$ont_barcode == "barcode01" & o4$support$aa_change == "C580Y"])
+
 # Two markers at one codon (C469Y, C469F) both phased: mutant reads are phased, not dropped
 support3 <- rbind(sup_rows("R1", "barcode01", 100, list(C469Y = 30, C469F = 30)),
                   do.call(rbind, lapply(bcs[2:7], function(b) sup_rows("R1", b, 100, list()))))

@@ -358,7 +358,7 @@ stage 13 (`bin/_k13_phasing.R`) applies the panel's rules and writes two tables 
   depth >= `--min_cov`, >= 5 marker reads and a share >= `--mixed_min_frac`.
   `run_background_marker` marks a marker that at least 80% of a run's field barcodes
   (at least 5) carry at a share of 5% or more with the reference allele present;
-  `nc_carries` a marker with >= 10 reads in the run's negative control. Both are excluded
+  `nc_carries` a marker with >= 10 reads and >= 5% of the run's median field depth in the run's negative control (the panel's cutoff). Both are excluded
   from phasing (`phased_marker` is `above_threshold` and not excluded), and the rows carry
   the `role` of the control barcodes and the run's `run_background` label.
 - `*_k13_read_haplotypes.csv`: for each barcode, the markers phased and each haplotype over
