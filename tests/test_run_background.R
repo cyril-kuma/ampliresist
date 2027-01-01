@@ -148,7 +148,7 @@ check("... the reason gives the count and the highest position",
 rm <- nr_run_background(rbind(cl, nc(100, 0.7), cell("R1", "barcode23", "mdr1", 551, "T", "A", depth_f = 120, depth_r = 120)), s_ctrl, win)
 check("NC over at two positions: reason counts them and names the highest",
       grepl("at 2 positions, highest mdr1:551 \\(24\\.0%, 240 reads\\)", rm$runs$reasons), TRUE)
-check("... and the reason stays one short entry", nchar(rm$runs$reasons) < 250, TRUE)
+check("... and only the highest position is named in the reason", grepl("mdr1:256", rm$runs$reasons, fixed = TRUE), FALSE)
 check("... both positions are rows", sum(rm$positions$nc_over %in% TRUE), 2L)
 # 9 reads of a run whose depth is so low that they are 18%: under the 10-read floor
 thin_run <- do.call(rbind, lapply(bcs[1:22], function(b) cell("R1", b, "mdr1", 256, "A", "T",
