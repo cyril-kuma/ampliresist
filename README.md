@@ -417,6 +417,7 @@ is not confirmed.
 | `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
 | `Rscript tests/test_csp_haplotypes.R` | csp C-terminal amino-acid haplotypes on synthetic read counts (unread codon, low coverage, synonymous, mixed) |
 | `Rscript tests/test_run_background.R` · `tests/test_call_class.R` | the run-level background check, on synthetic cells shaped on the published DBS (clean run, strand noise, real mixtures, injected shared contamination, controls); the Clair3 record classes (a clonal control call is kept at a recurrent-heterozygous position; only an intermediate-AF het is NA there) |
+| `Rscript tests/test_admixture.R` · `python3 tests/admixture/test_admixture.py` | the admixture benchmark ([docs/ADMIXTURE.md](docs/ADMIXTURE.md)): single-clone donor rule, seeded mixtures, scoring and the donor-resampled interval on real base-count rows of eight published blood spots (committed in `tests/admixture/fixtures/`); the manifest, and the settings read from the pipeline; no download, no container |
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
 
@@ -446,9 +447,10 @@ bin/                     executables, staged onto PATH inside each task
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
 tests/drag1_public/      public test: sample list, fetch, expected answer, checker
+tests/admixture/         admixture benchmark: manifest, fetch, donor counts, mixing and scoring, read-level check
 envs/                    one conda env per tool (exact pins); also the image recipes
 containers/              Dockerfile.tool + build_images.sh (per-tool images)
-docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/, PUBLIC_TEST.md
+docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/, PUBLIC_TEST.md, ADMIXTURE.md
 ```
 
 ## Notes

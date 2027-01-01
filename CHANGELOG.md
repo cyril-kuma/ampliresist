@@ -19,6 +19,14 @@
 - `*_run_background_check.csv` also keeps the rows where the NC is over its cutoff, so a run
   failed by its NC alone still lists its failing positions there.
 
+## Unreleased: admixture benchmark for the mixed-call rule (2027-01)
+
+- **`tests/admixture/` adds a computational admixture benchmark** for the 10% pooled
+  mixed-call rule: seeded mixtures of single-clone donors from published DRAG1 and lab-line
+  reads, called by the pipeline's own `nr_panel_calls` and scored per marker, direction and
+  depth, plus a read-level check through the whole pipeline. Method, commands and limits:
+  `docs/ADMIXTURE.md`. No pipeline code, parameter or output changes.
+
 ## Unreleased: one mixed-call rule (2027-01)
 
 - **`--mixed_rule` is removed, with the strand-resolved rule and its per-strand
