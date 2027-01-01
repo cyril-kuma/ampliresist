@@ -9,16 +9,22 @@ other primers than the DRAG1 panel, and the reads are genomic: this tests the
 phasing script on real nanopore reads of known composition, not the DRAG1 assay.
 
 Steps: fetch each run's FASTQ from ENA (MD5 checked), align to the pipeline's kelch13
-CDS with `minimap2 -ax map-ont --MD`, sort with samtools, run bin/phase_k13_markers.py,
+CDS with `minimap2 -ax map-ont --MD`, sort with samtools, read the marker codons with
+bin/phase_k13_markers.py, apply stage 13's kelch13 rules with run_level.R (needs Rscript),
 then pass or fail against the nominal answer. minimap2 and samtools come from PATH,
 or from the pipeline's container image through docker.
 
 Expected, per sample:
   * clonal controls: the clone's marker is on >= 0.95 of callable reads (CamWT: none
     of the 23 markers is above 0.05);
-  * mixtures: the share of callable codon-580 reads carrying Y is within --tolerance
-    (default 0.10, absolute) of the nominal fraction, on each flowcell;
-  * no cis combination of two markers is reported anywhere (no clone carries two).
+  * mixtures: the share of callable codon-580 reads carrying Y is within
+    min(--tolerance, nominal/2) of the nominal fraction, on each flowcell; the 0.1 mixture
+    is printed and written but not required (its minority clone is at the panel's own 10%
+    mixed-call floor);
+  * markers that every sample of a flowcell carries (run background, bin/_k13_phasing.R)
+    are not reported, and no cis combination of two markers is reported (no clone
+    carries two). Each flowcell is treated as a run and each sample as a field sample
+    of it; there is no negative control in this series.
 
 Usage:  tests/k13_phasing_public/run_mixture_check.py --workdir <dir> [--outdir <dir>]
 Python 3.8+ standard library only. Downloads about 0.6 GB.
@@ -84,54 +90,84 @@ def main():
     rows.sort(key=lambda r: (r["sample_title"], r["library_name"]))
     print("%d runs selected" % len(rows))
 
-    results, failures = [], 0
+    # 1. per run: fetch, align, read the marker codons on each read
+    phasing = os.path.join(out, "phasing")
+    os.makedirs(phasing, exist_ok=True)
+    flows = {}
+    meta = []
     for row in rows:
         run, title = row["run_accession"], row["sample_title"]
         flow = row["library_name"].split("_")[0]
         fq = os.path.join(work, run + ".fastq.gz")
-        if not (os.path.exists(fq) and md5(fq) == row["fastq_md5"]):
-            for attempt in range(12):       # the archive drops long transfers and rate-limits
-                try:
-                    urllib.request.urlretrieve("http://" + row["fastq_ftp"].split(";")[0], fq)
-                except OSError as e:
-                    print("retry %s (%s)" % (run, e), flush=True)
-                    time.sleep(10 * (attempt + 1))
-                    continue
-                if md5(fq) == row["fastq_md5"]:
-                    break
-            else:
-                raise SystemExit("could not fetch %s with a matching MD5" % run)
+        for attempt in range(12):       # the archive drops long transfers and rate-limits
+            if os.path.exists(fq) and md5(fq) == row["fastq_md5"]:
+                break
+            try:
+                urllib.request.urlretrieve("http://" + row["fastq_ftp"].split(";")[0], fq)
+            except OSError as e:
+                print("retry %s (%s)" % (run, e), flush=True)
+                time.sleep(10 * (attempt + 1))
+        else:
+            raise SystemExit("could not fetch %s with a matching MD5" % run)
         bam = os.path.join(work, run + ".k13.sorted.bam")
         if not os.path.exists(bam):
             align(work, run, os.path.basename(bam))
-        sample = "%s_%s" % (flow, run)
-        prefix = os.path.join(out, sample)
+        flows[flow] = flows.get(flow, 0) + 1
+        barcode = "barcode%02d" % flows[flow]
+        stem = "%s_%s_k13" % (flow, barcode)
         subprocess.run([sys.executable, os.path.join(REPO, "bin/phase_k13_markers.py"), bam,
-                        "--sample", sample, "--prefix", prefix], check=True)
-        support = {r["aa_change"]: r for r in csv.DictReader(open(prefix + ".k13_marker_support.tsv"), delimiter="\t")}
-        haps = list(csv.DictReader(open(prefix + ".k13_haplotypes.tsv"), delimiter="\t"))
+                        "--sample", stem, "--prefix", os.path.join(phasing, stem)], check=True)
+        meta.append({"run": flow, "ont_barcode": barcode, "sample_id": run, "role": "field",
+                     "title": title, "accession": run})
+
+    # 2. the run-level rules of stage 13, with each flowcell as a run and every sample a
+    #    field sample of it (there is no negative control in this series)
+    sheet = os.path.join(out, "samples.csv")
+    with open(sheet, "w") as fh:
+        w = csv.DictWriter(fh, fieldnames=["run", "ont_barcode", "sample_id", "role"], lineterminator="\n")
+        w.writeheader()
+        for m in meta:
+            w.writerow({k: m[k] for k in w.fieldnames})
+    subprocess.run(["Rscript", os.path.join(HERE, "run_level.R"), phasing, sheet, os.path.join(out, "k13")], check=True)
+    sup = list(csv.DictReader(open(os.path.join(out, "k13_support.csv"))))
+    haps = list(csv.DictReader(open(os.path.join(out, "k13_haplotypes.csv"))))
+
+    # 3. judge each sample against the nominal answer
+    results, failures = [], 0
+    for m in meta:
+        title = m["title"]
         marker, nominal = EXPECT[title]
-        frac = lambda m: float(support[m]["mut_fraction"])
+        mine = [r for r in sup if r["sample_id"] == m["sample_id"]]
+        by = {r["aa_change"]: r for r in mine}
+        frac = lambda k: float(by[k]["mut_fraction"]) if by[k]["mut_fraction"] not in ("NA", "") else 0.0
+        hs = [h for h in haps if h["sample_id"] == m["sample_id"]]
         problems = []
         if marker is None:
-            problems += ["%s at %.3f" % (m, frac(m)) for m in support if support[m]["mut_fraction"] != "NA" and frac(m) > 0.05]
-            observed = max(frac(m) for m in support)
+            observed = max(frac(k) for k in by if by[k]["phased_marker"] == "TRUE" or frac(k) > 0.05)
+            problems += ["%s above threshold" % k for k in by if by[k]["phased_marker"] == "TRUE"]
         else:
             observed = frac(marker)
+            tol = min(a.tolerance, nominal / 2)
             if title in CLONAL and observed < 0.95:
                 problems.append("clone marker %s only %.3f" % (marker, observed))
-            if title in MIXTURES and abs(observed - nominal) > a.tolerance:
-                problems.append("observed %.3f vs nominal %.2f" % (observed, nominal))
-            others = [m for m in support if m != marker and support[m]["mut_fraction"] != "NA" and frac(m) > 0.05]
-            problems += ["spurious %s at %.3f" % (m, frac(m)) for m in others]
-        problems += ["cis %s" % h["haplotype"] for h in haps if h["cis_combination"] == "TRUE"]
-        failures += bool(problems)
-        results.append({"sample": title, "flowcell": flow, "run": run, "marker": marker or "none",
+            if title in MIXTURES and abs(observed - nominal) > tol:
+                problems.append("observed %.3f vs nominal %.2f (bound %.3f)" % (observed, nominal, tol))
+            problems += ["spurious %s reported (%.3f)" % (k, frac(k)) for k in by
+                         if k != marker and by[k]["phased_marker"] == "TRUE"]
+        problems += ["cis %s" % h["haplotype"] for h in hs if h["cis_combination"] == "TRUE"]
+        background = sorted({k for k in by if by[k]["run_background_marker"] == "TRUE"})
+        # The 0.10 mixture is reported as measured, not required: its minority clone sits at or
+        # below the 0.10 floor that the panel applies to mixed calls.
+        required = nominal != 0.1 or title in CLONAL
+        failures += bool(problems and required)
+        results.append({"sample": title, "flowcell": m["run"], "run": m["accession"], "marker": marker or "none",
                         "nominal": nominal, "observed": "%.3f" % observed,
-                        "callable_reads": support[marker or "C580Y"]["callable_reads"],
-                        "phased_reads": haps[0]["phased_reads"], "reads_total": haps[0]["reads_total"],
-                        "verdict": "FAIL: " + "; ".join(problems) if problems else "PASS"})
-        print(run, title, flow, results[-1]["observed"], results[-1]["verdict"])
+                        "callable_reads": by[marker or "C580Y"]["callable_reads"],
+                        "phased_reads": hs[0]["phased_reads"] if hs else "0",
+                        "reads_total": hs[0]["reads_total"] if hs else "0",
+                        "run_background_markers": ",".join(background) or "none",
+                        "verdict": ("FAIL" if required else "REPORTED (not required)") + ": " + "; ".join(problems) if problems else "PASS"})
+        print(m["accession"], title, m["run"], results[-1]["observed"], "background=" + results[-1]["run_background_markers"], results[-1]["verdict"], flush=True)
 
     with open(os.path.join(out, "mixture_check.tsv"), "w") as fh:
         w = csv.DictWriter(fh, fieldnames=list(results[0]), delimiter="\t", lineterminator="\n")

@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Phase the kelch13 WHO marker codons on single reads.
+"""Read the kelch13 WHO marker codons on single reads.
 
-One kelch13 amplicon read spans every WHO marker codon (P441L .. A675V), so the
-alleles that sit on the same molecule can be read off the read itself, with no
-phasing tool. Read it as "which markers occur together in one parasite", for a
-mixed infection that the per-position counts cannot say.
+One kelch13 amplicon read spans every WHO marker codon (P441L .. A675V), so the alleles
+that sit on the same molecule can be read off the read itself, with no phasing tool.
+This script does the read-level part: for each read, the amino acid at every marker
+codon. Which markers may be reported, and the haplotypes, are decided across a whole run
+by bin/_k13_phasing.R (stage 13), because a per-barcode rule cannot see a marker that
+every sample of a run carries at a similar fraction (docs/k13_who_framework_note.md).
 
 Input : a BAM (or SAM text, `--sam`) of reads aligned to the kelch13 CDS reference,
         so reference positions are CDS positions.
-Output: two tab-separated files.
-  <prefix>.k13_marker_support.tsv  per WHO marker: reads with a callable codon,
-                                   reads carrying the reference / the marker amino
-                                   acid / another amino acid, and the marker's share.
-  <prefix>.k13_haplotypes.tsv      per distinct haplotype over the candidate markers
-                                   (those seen often enough to matter): reads and share.
+Output: two files.
+  <prefix>.k13_marker_support.tsv   per WHO marker: reads with a callable codon, reads
+                                    carrying the reference / the marker amino acid /
+                                    another amino acid, and the marker's share.
+  <prefix>.k13_read_codons.tsv.gz   one row per read, one column per marker codon
+                                    (c441 ...): the read's amino acid, or "-" when the
+                                    codon is not callable on that read.
 
 Rules.
   * Secondary, supplementary and unmapped alignments are skipped (flag 0x904).
@@ -22,12 +25,6 @@ Rules.
     on that read. Uncallable is never counted as reference.
   * The amino acid is the read's own codon translated (standard code), so two
     changes in one codon are read as one codon.
-  * A candidate marker has >= --min-alt-reads reads carrying the marker amino acid
-    and >= --min-alt-frac of its callable reads. Candidates are what get phased;
-    a 23-codon read is seldom error free, a read right at the few candidates is.
-  * A read is phased when every candidate codon is callable on it (as the reference
-    or the marker amino acid); its haplotype is the candidates it carries, "WT" if
-    none. Reads uncallable at any candidate are counted, never given a haplotype.
 
 Standard library only.
 """
@@ -146,22 +143,26 @@ def codon_calls(record, markers):
     return calls
 
 
-def run(records, markers, min_alt_reads, min_alt_frac):
-    stats = {(m["aa_change"]): Counter() for m in markers}
-    per_read = []
-    n_reads = 0
+def read_aas(records, markers):
+    """One dict {codon number: amino acid or None} per usable read."""
+    codons = sorted({m["codon"] for m in markers})
+    first = {m["codon"]: m["first"] for m in markers}
     for rec in records:
         calls = codon_calls(rec, markers)
         if calls is None:
             continue
-        n_reads += 1
-        aa_by_codon = {}
+        row = {}
+        for c in codons:
+            cod = calls[first[c]]
+            row[c] = CODON.get(cod) if cod and "N" not in cod else None
+        yield row
+
+
+def support_table(rows, markers):
+    stats = {m["aa_change"]: Counter() for m in markers}
+    for row in rows:
         for m in markers:
-            cod = calls[m["first"]]
-            aa_by_codon[m["codon"]] = CODON.get(cod) if cod and "N" not in cod else None
-        per_read.append(aa_by_codon)
-        for m in markers:
-            aa = aa_by_codon[m["codon"]]
+            aa = row[m["codon"]]
             s = stats[m["aa_change"]]
             if aa is None:
                 s["uncallable"] += 1
@@ -171,28 +172,7 @@ def run(records, markers, min_alt_reads, min_alt_frac):
                 s["mut"] += 1
             else:
                 s["other"] += 1
-    candidates = []
-    for m in markers:
-        s = stats[m["aa_change"]]
-        callable_reads = s["ref"] + s["mut"] + s["other"]
-        if s["mut"] >= min_alt_reads and callable_reads and s["mut"] / callable_reads >= min_alt_frac:
-            candidates.append(m)
-    hap = Counter()
-    not_phased = 0
-    for aa_by_codon in per_read:
-        carried, ok = [], True
-        for m in candidates:
-            aa = aa_by_codon[m["codon"]]
-            if aa == m["mut_aa"]:
-                carried.append(m["aa_change"])
-            elif aa != m["ref_aa"]:
-                ok = False
-                break
-        if ok and candidates:
-            hap["+".join(carried) if carried else "WT"] += 1
-        elif candidates:
-            not_phased += 1
-    return n_reads, stats, candidates, hap, not_phased
+    return stats
 
 
 def main(argv=None):
@@ -202,35 +182,27 @@ def main(argv=None):
     ap.add_argument("--prefix", required=True, help="output path prefix")
     ap.add_argument("--resources", default=DEFAULT_RESOURCES)
     ap.add_argument("--sam", action="store_true")
-    ap.add_argument("--min-alt-reads", type=int, default=5)
-    ap.add_argument("--min-alt-frac", type=float, default=0.05)
     a = ap.parse_args(argv)
 
     markers = load_markers(a.resources)
     records = read_sam(a.alignment) if a.sam else read_bam(a.alignment)
-    n_reads, stats, cands, hap, not_phased = run(records, markers, a.min_alt_reads, a.min_alt_frac)
+    rows = list(read_aas(records, markers))
+    stats = support_table(rows, markers)
 
     with open(a.prefix + ".k13_marker_support.tsv", "w") as out:
         w = csv.writer(out, delimiter="\t", lineterminator="\n")
-        w.writerow(["sample", "aa_change", "classification", "callable_reads", "ref_reads",
-                    "mut_reads", "other_reads", "uncallable_reads", "mut_fraction", "candidate"])
+        w.writerow(["sample", "aa_change", "classification", "reads_total", "callable_reads",
+                    "ref_reads", "mut_reads", "other_reads", "uncallable_reads", "mut_fraction"])
         for m in markers:
             s = stats[m["aa_change"]]
             c = s["ref"] + s["mut"] + s["other"]
-            w.writerow([a.sample, m["aa_change"], m["classification"], c, s["ref"], s["mut"],
-                        s["other"], s["uncallable"], "%.4f" % (s["mut"] / c) if c else "NA",
-                        "TRUE" if m in cands else "FALSE"])
-    phased = sum(hap.values())
-    with open(a.prefix + ".k13_haplotypes.tsv", "w") as out:
-        w = csv.writer(out, delimiter="\t", lineterminator="\n")
-        w.writerow(["sample", "candidate_markers", "haplotype", "reads", "fraction_of_phased",
-                    "cis_combination", "phased_reads", "unphased_reads", "reads_total"])
-        cand_names = "+".join(m["aa_change"] for m in cands) or "none"
-        if not cands:
-            w.writerow([a.sample, cand_names, "none_detected", 0, "NA", "FALSE", 0, 0, n_reads])
-        for h, n in sorted(hap.items(), key=lambda kv: -kv[1]):
-            w.writerow([a.sample, cand_names, h, n, "%.4f" % (n / phased), "TRUE" if "+" in h else "FALSE",
-                        phased, not_phased, n_reads])
+            w.writerow([a.sample, m["aa_change"], m["classification"], len(rows), c, s["ref"],
+                        s["mut"], s["other"], s["uncallable"], "%.4f" % (s["mut"] / c) if c else "NA"])
+    codons = sorted({m["codon"] for m in markers})
+    with gzip.open(a.prefix + ".k13_read_codons.tsv.gz", "wt") as out:
+        out.write("\t".join("c%d" % c for c in codons) + "\n")
+        for row in rows:
+            out.write("\t".join(row[c] or "-" for c in codons) + "\n")
     return 0
 
 

@@ -2,7 +2,7 @@
 // 05 — Drug-resistance analysis, run ONCE over the pooled cohort.
 //
 //   BAMs ───────> 12b base counts ──┐
-//   k13 BAMs ───> 12c k13 read phasing (per barcode; no downstream stage)
+//   k13 BAMs ───> 12c k13 read codons ──> 13
 //   bedGraphs ──> 12 amplicon coverage ──┬──> 14 frequencies ──> 15 summary plots
 //                                        │
 //   VCFs ───────> 13 genotype calls ─────┴──> 17 complexity of infection
@@ -57,6 +57,7 @@ workflow DRUG_RESISTANCE {
     K13_PHASING(bams.filter { meta, _bam, _bai -> meta.gene == 'k13' }, resources)
 
     GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, PANEL_PILEUP.out.counts.collect(),
+                   K13_PHASING.out.support.mix(K13_PHASING.out.codons).collect(),
                    run_names, resources, samplesheet)
 
     RESISTANCE_FREQUENCIES(
@@ -82,6 +83,5 @@ workflow DRUG_RESISTANCE {
     frequencies    = RESISTANCE_FREQUENCIES.out.block
     summary        = SUMMARY_TABLES.out.block
     complexity     = COMPLEXITY_OF_INFECTION.out.block
-    k13_phasing    = K13_PHASING.out.haplotypes
     versions       = PANEL_PILEUP.out.versions.first()
 }

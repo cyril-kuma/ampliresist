@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bin/phase_k13_markers.py on synthetic reads with a known haplotype structure.
+"""bin/phase_k13_markers.py (read-level codon calls) on synthetic reads with a known structure.
 
 Reads are cut from the pipeline's own kelch13 CDS (assets/resources) with WHO marker
 codons substituted, so each expected count is known by construction. Covers: mutants
@@ -13,6 +13,7 @@ import os
 import struct
 import sys
 import tempfile
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "bin"))
@@ -75,8 +76,10 @@ def phase(reads, tmp, as_bam=False):
     (bam_file if as_bam else sam_file)(reads, path)
     prefix = os.path.join(tmp, "out")
     p.main([path, "--sample", "s", "--prefix", prefix, "--resources", RES] + ([] if as_bam else ["--sam"]))
-    rd = lambda suffix: list(csv.DictReader(open(prefix + suffix), delimiter="\t"))
-    return rd(".k13_marker_support.tsv"), rd(".k13_haplotypes.tsv")
+    sup = list(csv.DictReader(open(prefix + ".k13_marker_support.tsv"), delimiter="\t"))
+    with gzip.open(prefix + ".k13_read_codons.tsv.gz", "rt") as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t"))
+    return sup, rows
 
 
 fails = 0
@@ -87,25 +90,23 @@ def check(name, cond, detail=""):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    # 1. cis: 20 WT, 20 C580Y, 20 R539T+C580Y
+    # 1. cis: one row per read with the amino acid at each codon; the double is on ONE read
     reads = [make_read() for _ in range(20)] + [make_read(["C580Y"]) for _ in range(20)] \
         + [make_read(["R539T", "C580Y"]) for _ in range(20)]
-    sup, hap = phase(reads, tmp)
-    h = {r["haplotype"]: int(r["reads"]) for r in hap}
-    check("cis: haplotype counts", h == {"WT": 20, "C580Y": 20, "R539T+C580Y": 20}, h)
-    check("cis: double mutant flagged as cis", {r["haplotype"]: r["cis_combination"] for r in hap}["R539T+C580Y"] == "TRUE")
+    sup, rows = phase(reads, tmp)
     s = {r["aa_change"]: r for r in sup}
-    check("marker support: C580Y 40 of 60", s["C580Y"]["mut_reads"] == "40" and s["C580Y"]["callable_reads"] == "60", s["C580Y"])
-    check("marker support: untouched marker has no mutants", s["F446I"]["mut_reads"] == "0" and s["F446I"]["candidate"] == "FALSE")
+    check("one row per read", len(rows) == 60, len(rows))
+    combos = Counter((r["c539"], r["c580"]) for r in rows)
+    check("cis double on single reads", combos == {("R", "C"): 20, ("R", "Y"): 20, ("T", "Y"): 20}, combos)
+    check("support: C580Y 40 of 60", s["C580Y"]["mut_reads"] == "40" and s["C580Y"]["callable_reads"] == "60", s["C580Y"])
+    check("support: untouched marker has no mutants", s["F446I"]["mut_reads"] == "0")
 
-    # 2. trans: the same two markers on different reads must never yield the double
-    reads = [make_read(["R539T"]) for _ in range(15)] + [make_read(["C580Y"]) for _ in range(15)] \
-        + [make_read() for _ in range(10)]
-    sup, hap = phase(reads, tmp)
-    h = {r["haplotype"]: int(r["reads"]) for r in hap}
-    check("trans: no cis double reported", h == {"R539T": 15, "C580Y": 15, "WT": 10}, h)
+    # 2. trans: the same two markers on different reads never share a row
+    reads = [make_read(["R539T"]) for _ in range(15)] + [make_read(["C580Y"]) for _ in range(15)]
+    sup, rows = phase(reads, tmp)
+    check("trans: no read carries both", not any(r["c539"] == "T" and r["c580"] == "Y" for r in rows))
 
-    # 3. a deletion or insertion inside a candidate codon is uncallable, never wild type
+    # 3. a deletion or insertion inside a codon is uncallable, never reference
     first, _ = mutant_codon("C580Y")
     off = first - START
     dele = (0, START - 1, [("M", off + 1), ("D", 1), ("M", END - START + 1 - off - 2)],
@@ -113,44 +114,36 @@ with tempfile.TemporaryDirectory() as tmp:
     ins = (0, START - 1, [("M", off + 1), ("I", 1), ("M", END - START + 1 - off - 1)],
            REF[START - 1:first] + "A" + REF[first:END])
     reads = [make_read(["C580Y"]) for _ in range(20)] + [dele] * 7 + [ins] * 3
-    sup, hap = phase(reads, tmp)
+    sup, rows = phase(reads, tmp)
     s = {r["aa_change"]: r for r in sup}
     check("uncallable: 10 reads with an indel in codon 580", s["C580Y"]["uncallable_reads"] == "10" and s["C580Y"]["callable_reads"] == "20", s["C580Y"])
-    check("uncallable: none given a haplotype", hap[0]["unphased_reads"] == "10" and hap[0]["phased_reads"] == "20", hap[0])
+    check("uncallable: written as '-', not C", sum(r["c580"] == "-" for r in rows) == 10)
 
-    # 4. soft clips are not aligned bases; a read that stops before codon 580 is unphased
+    # 4. soft clips are not aligned bases; a read that stops before codon 580 is uncallable there
     full = make_read(["C580Y"])
-    short_len = first - START                                   # stops just before codon 580
+    short_len = first - START
     short = (0, START - 1, [("M", short_len)], full[3][:short_len])
-    clip = (0, START - 1, [("S", 5), ("M", len(full[3]))], "ACGTA" + full[3])   # 5 clipped bases
-    reads = [make_read(["C580Y"]) for _ in range(10)] + [short] * 4 + [clip] * 3
-    sup, hap = phase(reads, tmp)
-    check("partial read: counted unphased, not wild type", hap[0]["phased_reads"] == "13" and hap[0]["unphased_reads"] == "4" and hap[0]["haplotype"] == "C580Y", hap[0])
+    clip = (0, START - 1, [("S", 5), ("M", len(full[3]))], "ACGTA" + full[3])
+    sup, rows = phase([make_read(["C580Y"]) for _ in range(10)] + [short] * 4 + [clip] * 3, tmp)
+    check("partial read: '-' at 580, others still read", sum(r["c580"] == "-" for r in rows) == 4 and sum(r["c580"] == "Y" for r in rows) == 13, Counter(r["c580"] for r in rows))
+    check("soft clip keeps the alignment in register", all(r["c446"] in "F-" for r in rows))
 
     # 5. secondary / supplementary / unmapped alignments are skipped
     bad = [(256, a, b, c) for _, a, b, c in [make_read(["C580Y"])]] * 5
-    reads = [make_read() for _ in range(10)] + bad
-    sup, hap = phase(reads, tmp)
-    check("flags: secondary alignments ignored", hap[0]["reads_total"] == "10", hap[0])
+    sup, rows = phase([make_read() for _ in range(10)] + bad, tmp)
+    check("flags: secondary alignments ignored", len(rows) == 10, len(rows))
 
     # 6. two changes in one codon read as one codon (C469Y and C469F are one codon)
     first469 = BY["C469Y"]["first"]
     def f469(seq, first=first469):
         seq[first - START: first - START + 3] = list("TAT")
-    reads = [make_read(edit=f469) for _ in range(10)] + [make_read() for _ in range(10)]
-    sup, hap = phase(reads, tmp)
+    sup, rows = phase([make_read(edit=f469) for _ in range(10)] + [make_read() for _ in range(10)], tmp)
     s = {r["aa_change"]: r for r in sup}
     check("one codon, two markers: Y counted, F not", s["C469Y"]["mut_reads"] == "10" and s["C469F"]["mut_reads"] == "0", (s["C469Y"], s["C469F"]))
 
-    # 7. nothing above threshold: no haplotype table rows beyond a marker row
-    sup, hap = phase([make_read() for _ in range(30)], tmp)
-    check("clean sample: none_detected", hap[0]["haplotype"] == "none_detected" and hap[0]["reads_total"] == "30", hap)
-
-    # 8. the BAM reader agrees with the SAM reader
+    # 7. the BAM reader agrees with the SAM reader
     reads = [make_read(["R539T", "C580Y"]) for _ in range(8)] + [make_read() for _ in range(8)] + [dele] * 2
-    a = phase(reads, tmp)
-    b = phase(reads, tmp, as_bam=True)
-    check("BAM and SAM readers agree", a == b and {r["haplotype"] for r in b[1]} == {"WT", "R539T+C580Y"}, (a[1], b[1]))
+    check("BAM and SAM readers agree", phase(reads, tmp) == phase(reads, tmp, as_bam=True))
 
-print("k13 phasing: %d failed" % fails)
+print("k13 read calls: %d failed" % fails)
 sys.exit(1 if fails else 0)

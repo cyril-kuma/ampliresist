@@ -14,6 +14,8 @@ source(file.path(NR_BIN, "_call_class.R"))
 source(file.path(NR_BIN, "_run_background.R"))
 source(file.path(NR_BIN, "_csp_haplotypes.R"))
 
+source(file.path(NR_BIN, "_k13_phasing.R"))
+
 ########### R script: per-sample genotype/haplotype calls.
 ### Panel markers are genotyped from read counts at each position (stage 12b,
 ### bin/_panel_calls.R): majority allele, a mixed flag, NA below the depth
@@ -32,6 +34,8 @@ out_variant_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_varian
 out_variant_info2_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_variants_linked_to_metadata_intermediate_file2.csv")) # for vcf_tbl_all_varinfo2
 out_keysnp_allsamp_genotypes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_samplecols.csv")) # for keysnps_allsamps_gt
 out_panel_calls_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_panel_read_calls.csv")) # for panel_calls
+out_k13_support_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_k13_marker_support.csv")) # kelch13 read support, per barcode x marker
+out_k13_haplotypes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_k13_read_haplotypes.csv")) # kelch13 markers phased on single reads
 out_run_bg_positions_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_background_check.csv")) # run check, per position
 out_run_qc_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_run_qc.csv")) # run check, per run
 out_keysnp_allsamp_genotypes_samprows_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_genotype_calls_haplotypes_samplerows_v2.csv")) # for snp_calls_t3
@@ -695,6 +699,23 @@ panel_calls <- nr_apply_run_background(panel_calls, run_bg$runs, action = run_bg
 if (length(failed_runs) > 0 && run_bg_action == "mask") {
   message("[stage2] masked every panel call of ", paste(failed_runs, collapse = ", "),
           " (run failed background check)")
+}
+
+# ---------------------------------------------------------------------------
+# kelch13 WHO markers phased on single reads (stage 12c reads, bin/_k13_phasing.R).
+# The same rules as the panel: depth threshold, the mixed-call fraction, not in the
+# negative control, not a marker most field samples of the run carry. A failing run's
+# rows are labelled by run_background, not masked (as for the other k13 tables).
+# ---------------------------------------------------------------------------
+k13_phase <- nr_k13_read_dir(Sys.getenv("NANORAVE_K13_PHASING_DIR", unset = file.path(input_run_dir, "k13_phasing")))
+if (!is.null(k13_phase)) {
+  k13_out <- nr_k13_phasing(k13_phase$support, k13_phase$codons, bg_samples, run_bg$runs,
+                            min_depth = min_snp_dp, min_frac = mixed_min_frac)
+  write.csv(k13_out$support, file = out_k13_support_fn, row.names = FALSE)
+  write.csv(k13_out$haplotypes, file = out_k13_haplotypes_fn, row.names = FALSE)
+  message("[stage2] kelch13 phasing: ", length(k13_phase$codons), " barcodes; run-background markers: ",
+          paste(unique(paste0(k13_out$support$run, ":", k13_out$support$aa_change)[k13_out$support$run_background_marker]),
+                collapse = ", "))
 }
 
 # Wide table: one row per marker, one column per sample (sample-sheet order of run, barcode).

@@ -44,6 +44,7 @@ jobs:
 
           python3 tests/test_controls.py
           python3 tests/test_k13_phasing.py
+          python3 tests/test_count_read_haplotypes.py
       - name: Shell tests
         run: |
           set -e

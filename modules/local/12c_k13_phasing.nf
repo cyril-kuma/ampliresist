@@ -2,8 +2,8 @@
 //
 // One kelch13 amplicon read spans every WHO marker codon, so the markers that
 // occur together on one molecule can be read from the read itself. Runs on the
-// kelch13 BAM of each barcode only. Output is per barcode; see
-// bin/phase_k13_markers.py for the rules.
+// kelch13 BAM of each barcode only and writes the read-level calls; stage 13
+// (bin/_k13_phasing.R) applies the run-level rules and writes the tables.
 
 process K13_PHASING {
     tag "${meta.id}"
@@ -16,8 +16,8 @@ process K13_PHASING {
     path resources
 
     output:
-    path "${meta.id}.k13_marker_support.tsv", emit: support
-    path "${meta.id}.k13_haplotypes.tsv",     emit: haplotypes
+    path "${meta.id}.k13_marker_support.tsv",  emit: support
+    path "${meta.id}.k13_read_codons.tsv.gz",  emit: codons
 
     script:
     """
@@ -27,6 +27,6 @@ process K13_PHASING {
     stub:
     """
     printf 'sample\\taa_change\\n' > ${meta.id}.k13_marker_support.tsv
-    printf 'sample\\thaplotype\\n' > ${meta.id}.k13_haplotypes.tsv
+    printf 'c441\\n' | gzip > ${meta.id}.k13_read_codons.tsv.gz
     """
 }

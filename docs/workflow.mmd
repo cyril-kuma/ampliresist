@@ -4,7 +4,7 @@
 %% Render: docker run --rm -u $(id -u):$(id -g) -v "$PWD/docs":/data minlag/mermaid-cli:11.4.2 -i /data/workflow.mmd -o /data/workflow.png -w 1400 -b white
 flowchart TD
     accTitle: ampliresist workflow
-    accDescr: Steps 1 to 17 (with 01b and 12b) from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
+    accDescr: Steps 1 to 17 (with 01b, 12b and 12c) from the run samplesheet and reference manifest through read QC, alignment, variant calling and the pooled drug-resistance analysis
 
     runs[runs.csv<br/>fastq_pass/barcode* + optional summary]:::input
     refs[reference manifest<br/>7 amplicons]:::input
@@ -38,6 +38,7 @@ flowchart TD
 
     subgraph DR ["Drug resistance, pooled"]
         S12b[12b PANEL_PILEUP<br/>base counts per BAM]:::proc --> S13
+        S12c[12c K13_PHASING<br/>kelch13 codons per read]:::proc --> S13
         S12[12 AMPLICON_COVERAGE]:::proc --> S13[13 GENOTYPE_CALLS<br/>panel calls from read counts]:::proc --> S14[14 RESISTANCE_FREQUENCIES]:::proc --> S15[15 SUMMARY_TABLES]:::proc
         S13 --> S17[17 COMPLEXITY_OF_INFECTION]:::proc
         S12 --> S14
@@ -47,6 +48,7 @@ flowchart TD
     S08 --> S12
     S11 --> S13
     S07 --> S12b
+    S07 --> S12c
     S11b --> S17
     sheet --> S12
     sheet --> S13
