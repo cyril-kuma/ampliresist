@@ -23,7 +23,7 @@ def read_tsv(name):
 
 
 def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None,
-          k13_class="validated"):
+          k13_class="validated", csp_change=None, csp_incomplete=None):
     res = os.path.join(outdir, "04_resistance")
     os.makedirs(os.path.join(res, "02_genotype_calls"))
     os.makedirs(os.path.join(res, "01_coverage_qc"))
@@ -43,6 +43,26 @@ def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None
             w.writerow([r["run_name"], r["barcode"], r["sample_id"], r["snp_id"], r["aa_mut_name"],
                         depth, r["alt_frac"], "NA" if g == "NA" else int(g),
                         "NA" if res_call == "NA" else int(res_call)])
+    samples = sorted({r["sample_id"] for r in read_tsv("expected_panel_calls.tsv")})
+    with open(os.path.join(res, "02_genotype_calls", "t_csp_ctd_aa_changes_long.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sample_id", "codon_no", "change"])
+        for s in samples:
+            w.writerow([s, 301, "S301N"])
+            w.writerow([s, 300, "synonymous"])      # synonymous codons are not amino-acid changes
+        if csp_change:
+            w.writerow([csp_change[0], csp_change[1], "%s%d%s" % ("N", csp_change[1], "K")])
+    with open(os.path.join(res, "02_genotype_calls", "t_csp_ctd_haplotypes_samplerows.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sample_id", "status", "codons_uncalled", "haplotype"])
+        for s in samples:
+            if s == csp_incomplete:
+                w.writerow([s, "incomplete", 2, "NA"])
+                continue
+            hap = "S301N"
+            if csp_change and s == csp_change[0]:
+                hap = "%s+%s" % (hap, "N%dK" % csp_change[1]) if csp_change[1] > 301 else "N%dK+%s" % (csp_change[1], hap)
+            w.writerow([s, "called", 0, hap])
     cov = read_tsv("expected_coverage.tsv")
     with open(os.path.join(res, "01_coverage_qc", "t_coverage_by_run_sample.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
@@ -76,6 +96,9 @@ CASES = [
     ("a panel row missing", {"drop": ("G22DBS25", "dhps_1837_GT")}, 1, {"panel"}),
     ("depth three times too high", {"depth_x": ("G22DBS84", "mdr1_551_AT")}, 1, {"depth"}),
     ("csp below threshold", {"low_cov": ("G22DBS25", "csp")}, 1, {"coverage"}),
+    ("csp change outside residues 288-362", {"csp_change": ("G22DBS25", 200)}, 1, {"csp"}),
+    ("csp change inside residues 288-362 passes", {"csp_change": ("G22DBS25", 350)}, 0, set()),
+    ("csp haplotype incomplete though coverage is fine", {"csp_incomplete": "G22DBS84"}, 1, {"csp"}),
     ("WHO kelch13 validated marker reported", {"k13_hit": "G22DBS47"}, 1, {"paper"}),
     ("WHO kelch13 candidate marker reported",
      {"k13_hit": "G22DBS84", "k13_class": "candidate_or_associated"}, 1, {"paper"}),

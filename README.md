@@ -86,8 +86,8 @@ the second base has at least `--mixed_min_frac` of the reads ([Mixed calls](#mix
 `--min_cov` (or whose amplicon is below it) is NA, never wild type. A position
 where neither REF nor ALT holds at least half of the reads is also NA
 (`no majority allele`), so a third base or noise can never read as wild type.
-Stage 13 still reads Clair3's VCFs for kelch13 discovery beyond the panel, csp
-and msp1; medaka haploid and FreeBayes give VCFs only.
+Stage 13 still reads Clair3's VCFs for kelch13 discovery beyond the panel and for
+the nucleotide csp and msp1 tables (the csp amino-acid tables come from read counts); medaka haploid and FreeBayes give VCFs only.
 
 Alignment is the fan-out point: every retained barcode is aligned independently
 to each of the seven reference amplicons.
@@ -194,7 +194,7 @@ strand-balanced ~5% minors (dhps A437G 5.2%, dhfr S108N 5.8%). No DRAG1 lab-mixt
 has been sequenced, so the rule's sensitivity has not been measured on DRAG1 lab mixtures. A strand-resolved alternative was tried and removed (see the changelog).
 The rule does not detect run-level contamination (a shared allele moves the majority
 call itself; the [run-level background check](#run-level-background-check) does),
-it does not cover kelch13 or csp (outside the read-count panel), and replicate PCRs,
+it does not cover kelch13 (outside the read-count panel), and replicate PCRs,
 not this rule, address low-template loss of a minor allele.
 
 ## Run-level background check
@@ -328,6 +328,17 @@ Key genotype files in `04_resistance/02_genotype_calls/`:
   `1` means the **non-reference** allele is the majority; the `coding` column says
   whether that is resistant or, where 3D7 carries the mutant (dhps A437G),
   sensitive.
+- `*_csp_ctd_haplotypes_samplerows.csv`, `*_csp_ctd_aa_changes_long.csv`,
+  `*_csp_ctd_haplotype_frequencies.csv`, `*_csp_ctd_residue_frequencies.csv`: the csp
+  C-terminal domain (codons 272-381) translated to amino acids from the same read
+  counts as the panel. A sample's haplotype is its amino-acid changes from 3D7 in
+  residue order (`S301N+K317E`), `3D7` when none, and `NA` when any codon lacks
+  reads or the csp amplicon is below the coverage threshold: a missing codon is
+  never read as 3D7. Synonymous codons are listed in the changes table only.
+  A codon counts as mixed by the pooled rule. Frequencies use the field samples read completely: controls, and under
+  the default mask the samples of runs that failed the background check, are left out. Girgis et al. 2023 report every
+  Ghanaian variant between residues 288 and 362; the changes table flags each
+  change as inside or outside that range. Repeat-unit counts are not reported.
 - `*_run_qc.csv` and `*_run_background_check.csv`: the
   [run-level background check](#run-level-background-check), per run and per
   position. Read them before any per-sample table: a `FAIL` run's genotypes are not
@@ -381,6 +392,7 @@ is not confirmed.
 | `tests/test_clair3_provenance.sh` | the Clair3 checksum file lists exactly the two Clair3 2.x files (`pileup.pt`, `full_alignment.pt`) for each documented model, is well formed with no TensorFlow files, and matches any model folder already downloaded |
 | `tests/test_build_images.sh` | `containers/build_images.sh` asks Docker for the right tag, platforms and annotations and never pushes; uses a stub `docker`, builds nothing |
 | `Rscript tests/test_panel_calls.R` · `tests/test_controls.R` · `tests/test_marker_table.R` | read-count calls; the single control-ID list; every marker name in `DR_variant_info_v2.xlsx` follows from its nucleotide change |
+| `Rscript tests/test_csp_haplotypes.R` | csp C-terminal amino-acid haplotypes on synthetic read counts (unread codon, low coverage, synonymous, mixed) |
 | `Rscript tests/test_run_background.R` · `tests/test_call_class.R` | the run-level background check, on synthetic cells shaped on the published DBS (clean run, strand noise, real mixtures, injected shared contamination, controls); the Clair3 record classes (a clonal control call is kept at a recurrent-heterozygous position; only an intermediate-AF het is NA there) |
 | `python3 tests/test_controls.py` | the validator reads the same control list and accepts `PC` / `PC `; the C580Y check applies to `KH2` only |
 | `bin/download_upstream_test_data.py` | fetches the upstream Sanger nano-rave dataset. Checks the alignment/calling core against upstream, but **cannot** exercise the resistance stages (R9.4.1 chemistry, no Pf panel, no sample sheet). |
@@ -407,7 +419,7 @@ bin/                     executables, staged onto PATH inside each task
   make_run_samplesheet.sh  download_upstream_test_data.py
   run_fingerprint.sh  verify_runs_distinct.sh
   01_amplicon_coverage.R … 04_summary_tables.R · 06_complexity_of_infection.R
-  (+ _setup.R, _controls.R, _pipeline_paths.R, _panel_calls.R, _run_background.R, _call_class.R)
+  (+ _setup.R, _controls.R, _pipeline_paths.R, _panel_calls.R, _run_background.R, _call_class.R, _csp_haplotypes.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
 tests/drag1_public/      public test: sample list, fetch, expected answer, checker

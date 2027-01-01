@@ -27,6 +27,10 @@ Checks (each prints PASS or FAIL with the cells that differ):
                  the kelch13 table lists no WHO-classified marker for them
   7. reads vs paper  the reads-only answer itself satisfies the paper's constraints
                  (a sanity check on the expected answer, independent of the run)
+  8. csp         the csp C-terminal tables: one haplotype row per test sample, each read
+                 completely (coverage above threshold, so none is incomplete), each
+                 haplotype equal to its amino-acid changes, and no amino-acid change outside
+                 residues 288-362, the range Girgis et al. 2023 report for Ghana
 
 Exit status 0 only when every check passes.
 
@@ -38,10 +42,12 @@ import argparse
 import csv
 import glob
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GENES = ["crt", "dhfr", "dhps", "mdr1", "k13", "csp"]
+CSP_PAPER_RANGE = (288, 362)   # Girgis et al. 2023: no csp variant outside these residues
 
 
 def read_tsv(path):
@@ -113,6 +119,8 @@ def main():
     problems, files = [], {}
     for key, pattern in (("panel", "02_genotype_calls/*_panel_read_calls.csv"),
                          ("k13", "02_genotype_calls/*_k13_variant_info.csv"),
+                         ("csp_haps", "02_genotype_calls/*_csp_ctd_haplotypes_samplerows.csv"),
+                         ("csp_changes", "02_genotype_calls/*_csp_ctd_aa_changes_long.csv"),
                          ("coverage", "01_coverage_qc/*_coverage_by_run_sample*.csv")):
         path, err = find_one(res, pattern, rep, key)
         if err:
@@ -218,11 +226,39 @@ def main():
             problems.append("reads-only: %s kelch13 %s majority %s" % (e["sample_id"], e["aa_change"], e["majority_aa"]))
     rep.result("reads vs paper", problems, "the reads-only answer agrees with Table 2's zero counts and kelch13")
 
+    # 8. csp C-terminal haplotypes ------------------------------------------
+    problems = []
+    haps = {r["sample_id"]: r for r in read_csv(files["csp_haps"])}
+    for sid in samples:
+        h = haps.get(sid)
+        if h is None:
+            problems.append("%s: no row in the csp haplotype table" % sid)
+        elif h["status"] != "called" or h["haplotype"] in ("", "NA"):
+            problems.append("%s: csp haplotype not read completely (status %s, %s codons uncalled), "
+                            "though its csp coverage is above threshold" % (sid, h["status"], h.get("codons_uncalled")))
+    aa_changes = {}
+    for r in read_csv(files["csp_changes"]):
+        if r["sample_id"] not in samples or r["change"] == "synonymous":
+            continue
+        aa_changes.setdefault(r["sample_id"], []).append(r["change"])
+        codon = int(r["codon_no"])
+        if not CSP_PAPER_RANGE[0] <= codon <= CSP_PAPER_RANGE[1]:
+            problems.append("%s csp %s is outside residues %d-%d, where the paper reports every variant"
+                            % (r["sample_id"], r["change"], CSP_PAPER_RANGE[0], CSP_PAPER_RANGE[1]))
+    for sid, h in sorted(haps.items()):
+        if sid in samples and h["status"] == "called":
+            want = "+".join(sorted(aa_changes.get(sid, []), key=lambda c: int(re.sub(r"\D", "", c)))) or "3D7"
+            if h["haplotype"] != want:
+                problems.append("%s csp haplotype %s differs from its changes %s" % (sid, h["haplotype"], want))
+    n_ch = sum(len(v) for v in aa_changes.values())
+    rep.result("csp", problems, "%d samples read completely over the C-terminal window, %d amino-acid changes, all within residues %d-%d"
+               % (len(samples), n_ch, CSP_PAPER_RANGE[0], CSP_PAPER_RANGE[1]))
+
     print()
     if rep.failed:
         print("RESULT: FAIL (%s)" % ", ".join(rep.failed))
         sys.exit(1)
-    print("RESULT: PASS (all %d checks)" % 7)
+    print("RESULT: PASS (all %d checks)" % 8)
 
 
 if __name__ == "__main__":

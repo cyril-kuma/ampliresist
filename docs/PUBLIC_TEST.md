@@ -49,6 +49,12 @@ it came from.
 | `expected_k13_who.tsv` | **reads-only** | the same alignments: each read's codon at the 23 WHO kelch13 marker positions, translated, majority amino acid |
 | `paper_table2_navrongo_dbs.tsv` | **paper** | Girgis et al. 2023 Table 2, Navrongo DBS column (n = 87, which includes the four test samples). A marker found in 0 of 87 cannot be resistant in any test sample, and no test sample can carry a WHO kelch13 marker. |
 
+The csp check uses the paper only as a range: Girgis et al. report every Ghanaian
+csp variant between residues 288 and 362, so no test sample may carry an amino-acid
+change outside it, and every sample's C-terminal haplotype must be read completely.
+There is no reads-only csp answer yet, and the paper's per-residue csp frequencies
+are not in `expected/`.
+
 Two changes were made to `derive_expected.py` after the first real run, and
 neither changed a call. Supplementary alignments are now counted, as
 `samtools mpileup` counts them, so a chimeric read counts on every amplicon it
@@ -206,8 +212,9 @@ PASS  depth           pipeline depth within x1.00 of reads-only everywhere (tole
 PASS  coverage        all 4 samples above threshold on crt, dhfr, dhps, mdr1, k13, csp
 PASS  paper           no zero-count Table 2 marker resistant and no WHO kelch13 marker in 4 samples
 PASS  reads vs paper  the reads-only answer agrees with Table 2's zero counts and kelch13
+PASS  csp             4 samples read completely over the C-terminal window, 30 amino-acid changes, all within residues 288-362
 
-RESULT: PASS (all 7 checks)
+RESULT: PASS (all 8 checks)
 ```
 
 A failure names every cell that differs: the sample, the marker, the pipeline's
@@ -234,7 +241,10 @@ already built locally):
 - The fetch script: all four samples from ENA (MD5 plus counts), one sample from
   NCBI (counts), and the Clair3 model (SHA-256).
 - The full `nextflow run . -profile test,docker`: exit 0, and `check_results.py`
-  passes all 7 checks.
+  passes all 7 checks (the csp check was added later).
+- 2027-01: stage 13 (`02_genotype_calls.R`) re-run alone on that run's archived
+  inputs with the csp haplotype code: the four csp tables were written and
+  `check_results.py` passed all 8 checks.
 - Steps 4–6 exactly as written, in a fresh clone of the branch: everything
   verified, the run exited 0, `check_results.py` passed, and `git status` stayed
   clean (the fetched data, `results_test/` and `work/` are all git-ignored).
@@ -253,6 +263,8 @@ Done on 2026-12-25 on the same Mac:
 
 Not run:
 
+- A full test-profile run with the csp amino-acid tables (only stage 13 was re-run
+  on the archived inputs).
 - Any Docker setting smaller than 6 CPUs / 11.6 GB (for example 4 CPUs / 8 GB).
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
   is untested there.

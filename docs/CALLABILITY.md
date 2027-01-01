@@ -130,7 +130,7 @@ Limits:
 
 ## 3. Clair3 records outside the panel: the recurrent-heterozygous catalogue
 
-kelch13 discovery, csp and msp1 still come from Clair3 records. Stage 13 lists
+kelch13 discovery and the nucleotide csp and msp1 tables still come from Clair3 records (the csp amino-acid tables come from read counts). Stage 13 lists
 positions where the field samples are called heterozygous in nearly every
 sample, at a similar AF, and homozygous in none. The file is still named
 `*_artefact_catalogue.csv`; the `is_artefact` column is kept for stage 17.
