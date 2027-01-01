@@ -14,7 +14,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPECTED = os.path.join(HERE, "expected")
-GENES = ["crt", "dhfr", "dhps", "mdr1", "k13", "csp"]
+GENES = ["crt", "dhfr", "dhps", "mdr1", "k13", "csp", "msp1"]
+MSP1_MIN_COV = 50
 
 
 def read_tsv(name):
@@ -23,7 +24,8 @@ def read_tsv(name):
 
 
 def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None,
-          k13_class="validated", csp_change=None, csp_incomplete=None):
+          k13_class="validated", csp_change=None, csp_incomplete=None,
+          msp1_extra=None, msp1_none=False):
     res = os.path.join(outdir, "04_resistance")
     os.makedirs(os.path.join(res, "02_genotype_calls"))
     os.makedirs(os.path.join(res, "01_coverage_qc"))
@@ -71,8 +73,15 @@ def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None
             row = [s]
             for g in GENES:
                 med = [c["median_depth"] for c in cov if c["sample_id"] == s and c["amplicon"] == g][0]
-                row += [med, "FALSE" if low_cov == (s, g) else "TRUE"]
+                ok = float(med) >= MSP1_MIN_COV if g == "msp1" else True
+                row += [med, "FALSE" if low_cov == (s, g) or not ok else "TRUE"]
             w.writerow(row)
+    msp1_up = [c["sample_id"] for c in cov if c["amplicon"] == "msp1" and float(c["median_depth"]) >= MSP1_MIN_COV]
+    with open(os.path.join(res, "02_genotype_calls", "t_msp1_nref_genotype_calls_long.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sample_id", "snp_id", "Pos", "genotype"])
+        for s in ([] if msp1_none else msp1_up) + ([msp1_extra] if msp1_extra else []):
+            w.writerow([s, "msp1_1000_AG", 1000, 1])
     with open(os.path.join(res, "02_genotype_calls", "t_k13_variant_info.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["sample_id", "snp_id", "aa_mut", "k13_marker_classification"])
@@ -99,6 +108,9 @@ CASES = [
     ("csp change outside residues 288-362", {"csp_change": ("G22DBS25", 200)}, 1, {"csp"}),
     ("csp change inside residues 288-362 passes", {"csp_change": ("G22DBS25", 350)}, 0, set()),
     ("csp haplotype incomplete though coverage is fine", {"csp_incomplete": "G22DBS84"}, 1, {"csp"}),
+    ("msp1 of the venous mock sample below threshold", {"low_cov": ("G22B015_V1", "msp1")}, 1, {"coverage"}),
+    ("msp1 calls for a sample without msp1 reads", {"msp1_extra": "G22DBS22"}, 1, {"msp1"}),
+    ("no msp1 calls for the venous mock sample", {"msp1_none": True}, 1, {"msp1"}),
     ("WHO kelch13 validated marker reported", {"k13_hit": "G22DBS47"}, 1, {"paper"}),
     ("WHO kelch13 candidate marker reported",
      {"k13_hit": "G22DBS84", "k13_class": "candidate_or_associated"}, 1, {"paper"}),

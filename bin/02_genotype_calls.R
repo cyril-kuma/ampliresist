@@ -1347,3 +1347,8 @@ write.csv(csp_changes, file=out_csp_aa_changes_fn, row.names=FALSE)
 write.csv(csp_haps, file=out_csp_haplotypes_fn, row.names=FALSE)
 write.csv(csp_hap_freq, file=out_csp_hap_freq_fn, row.names=FALSE)
 write.csv(csp_residue_freq, file=out_csp_residue_freq_fn, row.names=FALSE)
+
+# msp1 nref genotypes. Always written, like the k13 table: a header-only file is the
+# honest result for a cohort whose msp1 reaction was not run (zero msp1 reads).
+vcf_tbl_all_msp1$run_background <- run_bg_of(vcf_tbl_all_msp1$sample_id)
+write.csv(vcf_tbl_all_msp1, file=out_msp1_genotypes_long_fn, row.names=FALSE)

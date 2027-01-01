@@ -8,13 +8,13 @@ Two independent sources, labelled in tests/drag1_public/expected/ on every row:
               alignment and base counting (minimap2 + a CIGAR walk in Python; no
               samtools mpileup, no pipeline BAMs, no pipeline R code).
   paper       paper_table2_navrongo_dbs.tsv: Girgis et al. 2023 Table 2, Navrongo DBS
-              column (n = 87). The four test samples are among those 87, so a marker
+              column (n = 87). The four dried-blood-spot test samples are among those 87, so a marker
               the paper found in 0 of 87 must not have a resistant majority in any of
               them; nor may any carry a WHO-classified kelch13 marker.
 
 Checks (each prints PASS or FAIL with the cells that differ):
   1. outputs     the stage 12-13 tables exist, one of each
-  2. panel rows  exactly one row per test sample x key panel marker (4 x 17), nothing else
+  2. panel rows  exactly one row per test sample x key panel marker (5 x 17), nothing else
   3. majority    `genotype` (1 = non-reference majority, 0, NA) equals the reads-only
                  majority call in every cell, and `resistant` equals the reads-only
                  call with polarity applied (the 3D7 reference carries dhps A437G)
@@ -22,12 +22,18 @@ Checks (each prints PASS or FAIL with the cells that differ):
                  --depth-tolerance of the reads-only depth (catches swapped samples or
                  a wrong position even when the call happens to agree)
   5. coverage    every test sample passes the coverage threshold on crt, dhfr, dhps,
-                 mdr1, k13 and csp, as the reads-only medians (all >= 235x) say it must
-  6. paper       no zero-count marker of Table 2 is resistant in any test sample, and
-                 the kelch13 table lists no WHO-classified marker for them
-  7. reads vs paper  the reads-only answer itself satisfies the paper's constraints
+                 mdr1, k13 and csp, as the reads-only medians (all >= 235x) say it must;
+                 msp1 passes the threshold exactly where the reads-only median does
+                 (the venous-blood mock sample, whose reads carry msp1) and fails it
+                 where that median is below it (the dried blood spots, msp1 not amplified)
+  6. msp1        the msp1 calls table is written, and lists records only for samples
+                 whose msp1 reads pass the threshold, and at least one for each of them
+  7. paper       no zero-count marker of Table 2 is resistant in any dried blood spot, and
+                 the kelch13 table lists no WHO-classified marker for them. Table 2 is
+                 the Navrongo DBS column, so it does not bear on the venous mock sample
+  8. reads vs paper  the reads-only answer itself satisfies the paper's constraints
                  (a sanity check on the expected answer, independent of the run)
-  8. csp         the csp C-terminal tables: one haplotype row per test sample, each read
+  9. csp         the csp C-terminal tables: one haplotype row per test sample, each read
                  completely (coverage above threshold, so none is incomplete), each
                  haplotype equal to its amino-acid changes, and no amino-acid change outside
                  residues 288-362, the range Girgis et al. 2023 report for Ghana
@@ -48,6 +54,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 GENES = ["crt", "dhfr", "dhps", "mdr1", "k13", "csp"]
 CSP_PAPER_RANGE = (288, 362)   # Girgis et al. 2023: no csp variant outside these residues
+MSP1_MIN_COV = 50     # the production default of --min_cov, which the test profile states
 
 
 def read_tsv(path):
@@ -99,6 +106,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--outdir", required=True, help="the run's --outdir (results_test for -profile test)")
     ap.add_argument("--expected-dir", default=os.path.join(HERE, "expected"))
+    ap.add_argument("--samples", default=os.path.join(HERE, "samples.csv"))
+    ap.add_argument("--min-cov", type=float, default=MSP1_MIN_COV,
+                    help="the run's --min_cov (default 50, as in the test profile)")
     ap.add_argument("--depth-tolerance", type=float, default=1.1,
                     help="allowed ratio between pipeline and reads-only depth (default 1.1)")
     a = ap.parse_args()
@@ -109,6 +119,8 @@ def main():
     exp_k13 = read_tsv(os.path.join(a.expected_dir, "expected_k13_who.tsv"))
     paper = read_tsv(os.path.join(a.expected_dir, "paper_table2_navrongo_dbs.tsv"))
     samples = sorted({r["sample_id"] for r in exp_panel})
+    # Table 2 is about Navrongo dried blood spots only; the venous mock sample is outside it.
+    dbs = {r["sample_id"] for r in read_csv(a.samples) if r["sample_type"] == "Dried blood spot"}
     zero_markers = {r["aa_mut_name"] for r in paper
                     if r["navrongo_dbs_mutant"] == "0" and r["aa_mut_name"] != "K13_WHO"}
     print("Checking %s against %d reads-only panel cells (%d samples) and %d paper zero-count markers + kelch13"
@@ -126,6 +138,10 @@ def main():
         if err:
             problems.append(err)
         files[key] = path
+    path, err = find_one(res, "02_genotype_calls/*_msp1_nref_genotype_calls_long.csv", rep, "msp1")
+    if err:
+        problems.append(err)
+    files["msp1"] = path
     rep.result("outputs", problems, "found " + ", ".join(
         os.path.relpath(p, a.outdir) for p in files.values() if p))
     if problems:
@@ -185,8 +201,9 @@ def main():
     # 5. coverage ------------------------------------------------------------
     cov = {r["sample_id"]: r for r in read_csv(files["coverage"])}
     problems = []
+    msp1_up = set()
     for e in exp_cov:
-        if e["amplicon"] not in GENES:
+        if e["amplicon"] not in GENES + ["msp1"]:
             continue
         s, gene = e["sample_id"], e["amplicon"]
         row = cov.get(s)
@@ -194,39 +211,56 @@ def main():
             problems.append("%s: no row in %s" % (s, os.path.basename(files["coverage"])))
             continue
         flag = norm_call(row.get("%s_coverage_above_threshold" % gene))
-        if flag != "1":
-            problems.append("%s %s: pipeline coverage_above_threshold=%s, median %s; reads-only median %s"
-                            % (s, gene, row.get("%s_coverage_above_threshold" % gene),
+        want_flag = "1"
+        if gene == "msp1":
+            want_flag = "1" if float(e["median_depth"]) >= a.min_cov else "0"
+            if want_flag == "1":
+                msp1_up.add(s)
+        if flag != want_flag:
+            problems.append("%s %s: pipeline coverage_above_threshold=%s (expected %s), median %s; reads-only median %s"
+                            % (s, gene, row.get("%s_coverage_above_threshold" % gene), want_flag,
                                row.get("%s_coverage_median" % gene), e["median_depth"]))
     problems = sorted(set(problems))
-    rep.result("coverage", problems, "all %d samples above threshold on %s" % (len(samples), ", ".join(GENES)))
+    rep.result("coverage", problems, "all %d samples above threshold on %s; msp1 above it in %s only"
+               % (len(samples), ", ".join(GENES), ", ".join(sorted(msp1_up)) or "no sample"))
 
-    # 6. paper constraints on the pipeline output ---------------------------
+    # 6. msp1 calls ---------------------------------------------------------
+    recs = {}
+    for r in read_csv(files["msp1"]):
+        recs[r["sample_id"]] = recs.get(r["sample_id"], 0) + 1
+    problems = ["%s: %d msp1 record(s) but its msp1 reads are below the threshold" % (s, n)
+                for s, n in sorted(recs.items()) if s not in msp1_up]
+    problems += ["%s: msp1 reads pass the threshold but the msp1 table has no record" % s
+                 for s in sorted(msp1_up) if s not in recs]
+    rep.result("msp1", problems, "%d msp1 records, all in %s"
+               % (sum(recs.values()), ", ".join(sorted(recs)) or "no sample"))
+
+    # 7. paper constraints on the pipeline output ---------------------------
     problems = []
     for k, g in sorted(got.items()):
-        if k[0] in samples and g["aa_mut_name"] in zero_markers and norm_call(g.get("resistant")) == "1":
+        if k[0] in dbs and g["aa_mut_name"] in zero_markers and norm_call(g.get("resistant")) == "1":
             problems.append("%s %s resistant, but Table 2 has 0/87 Navrongo DBS" % (k[0], g["aa_mut_name"]))
     # Stage 13 writes the WHO catalogue's class (validated, candidate_or_associated)
     # or "not_listed"; any listed class is a WHO marker.
     for r in read_csv(files["k13"]):
         cls = (r.get("k13_marker_classification") or "").strip().lower()
-        if r["sample_id"] in samples and cls not in ("", "na", "not_listed"):
+        if r["sample_id"] in dbs and cls not in ("", "na", "not_listed"):
             problems.append("%s kelch13 %s (%s), but Table 2 has no kelch13 marker in Navrongo DBS"
                             % (r["sample_id"], r.get("aa_mut") or r.get("snp_id"), cls))
-    rep.result("paper", problems, "no zero-count Table 2 marker resistant and no WHO kelch13 marker in %d samples"
-               % len(samples))
+    rep.result("paper", problems, "no zero-count Table 2 marker resistant and no WHO kelch13 marker in %d dried blood spots"
+               % len(dbs))
 
-    # 7. reads-only answer vs paper -----------------------------------------
+    # 8. reads-only answer vs paper -----------------------------------------
     problems = []
     for e in exp_panel:
-        if e["aa_mut_name"] in zero_markers and e["expected_resistant"] == "1":
+        if e["sample_id"] in dbs and e["aa_mut_name"] in zero_markers and e["expected_resistant"] == "1":
             problems.append("reads-only: %s %s resistant" % (e["sample_id"], e["aa_mut_name"]))
     for e in exp_k13:
-        if e["majority_aa"] != e["ref_aa"]:
+        if e["sample_id"] in dbs and e["majority_aa"] != e["ref_aa"]:
             problems.append("reads-only: %s kelch13 %s majority %s" % (e["sample_id"], e["aa_change"], e["majority_aa"]))
     rep.result("reads vs paper", problems, "the reads-only answer agrees with Table 2's zero counts and kelch13")
 
-    # 8. csp C-terminal haplotypes ------------------------------------------
+    # 9. csp C-terminal haplotypes ------------------------------------------
     problems = []
     haps = {r["sample_id"]: r for r in read_csv(files["csp_haps"])}
     for sid in samples:
@@ -258,7 +292,7 @@ def main():
     if rep.failed:
         print("RESULT: FAIL (%s)" % ", ".join(rep.failed))
         sys.exit(1)
-    print("RESULT: PASS (all %d checks)" % 8)
+    print("RESULT: PASS (all %d checks)" % 9)
 
 
 if __name__ == "__main__":
