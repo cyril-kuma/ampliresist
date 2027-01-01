@@ -30,6 +30,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,14 +90,17 @@ def main():
         flow = row["library_name"].split("_")[0]
         fq = os.path.join(work, run + ".fastq.gz")
         if not (os.path.exists(fq) and md5(fq) == row["fastq_md5"]):
-            for attempt in range(5):        # the archive drops long transfers now and then
+            for attempt in range(12):       # the archive drops long transfers and rate-limits
                 try:
                     urllib.request.urlretrieve("http://" + row["fastq_ftp"].split(";")[0], fq)
-                    break
                 except OSError as e:
-                    print("retry %s (%s)" % (run, e))
-            if md5(fq) != row["fastq_md5"]:
-                raise SystemExit("MD5 mismatch for " + run)
+                    print("retry %s (%s)" % (run, e), flush=True)
+                    time.sleep(10 * (attempt + 1))
+                    continue
+                if md5(fq) == row["fastq_md5"]:
+                    break
+            else:
+                raise SystemExit("could not fetch %s with a matching MD5" % run)
         bam = os.path.join(work, run + ".k13.sorted.bam")
         if not os.path.exists(bam):
             align(work, run, os.path.basename(bam))
