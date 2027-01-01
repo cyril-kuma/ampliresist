@@ -94,7 +94,10 @@ ranges over the eight runs) are present in all of them, so a donor is **not scre
 own under-10% pooled call. A polymorphic position that is mixed in half of a flowcell's runs
 would be ignored too, which is a limit (below). On eight DBS A runs the default
 yields one donor and `--systematic_share 0.25` five; the proof of this change used 0.25 on those
-eight runs because it had no more. Whether the full flowcells give enough donors is a finding of
+eight runs because it had no more. At 0.25 nine positions are ignored on DBS A, and four are
+panel positions: dhfr 152 (DHFR N51I), dhfr 175 (DHFR C59R), dhps 1306 (DHPS S436A) and mdr1 551
+(MDR1 Y184F). Donors are unscreened for a real minor clone at any panel position that
+`select_donors.R` prints as ignored. Whether the full flowcells give enough donors is a finding of
 the run on the published data, not assumed here.
 
 ### Mixtures (steps 4-6)
