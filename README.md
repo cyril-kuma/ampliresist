@@ -439,6 +439,7 @@ is not confirmed.
 | `nextflow run . -profile test_private,docker` | the earlier run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). **That data is study data and is not distributed**, so this only works where it exists locally. |
 | `python3 tests/test_k13_phasing.py` · `Rscript tests/test_k13_phasing.R` | kelch13 read calls on synthetic reads (cis and trans, an indel in a codon, a read that stops short, two changes in one codon, BAM against SAM), and the run-level rules and haplotypes (run background, negative control, shared codon, none_phased) |
 | `tests/k13_phasing_public/run_mixture_check.py --workdir <dir>` | kelch13 phasing against the public de Cesare 2024 two-clone mixture series (PRJNA956048, about 0.7 GB, minimap2 and samtools or docker) |
+| `python3 tests/decesare_public/test_check_mixtures.py` · `tests/decesare_public/check_mixtures.py --data-dir <dir>` | ama1 clone proportions on de Cesare et al. 2024 mock samples (1 GB of reads from `fetch_decesare.py`); the unit test needs no reads |
 | `python3 tests/drag1_public/test_check_results.py` | the public test's checker passes a faithful result and fails each injected fault; no reads or containers |
 | `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
@@ -476,7 +477,8 @@ bin/                     executables, staged onto PATH inside each task
   (+ _setup.R, _controls.R, _pipeline_paths.R, _panel_calls.R, _run_background.R, _call_class.R, _csp_haplotypes.R)
 assets/
   samplesheet.xlsx  resources/  references/  test_data/  runs.csv  test_runs.csv
-tests/drag1_public/      public test: sample list, fetch, expected answer, checker
+tests/drag1_public/      public test: sample lists (5, and the 87 dried blood spots), fetch, expected answers, checker
+tests/decesare_public/   de Cesare 2024 mock samples: fetch and ama1 mixture check
 tests/admixture/         admixture benchmark: manifest, fetch, donor counts, mixing and scoring, read-level check
 envs/                    one conda env per tool (exact pins); also the image recipes
 containers/              Dockerfile.tool + build_images.sh (per-tool images)

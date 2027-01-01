@@ -106,6 +106,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--outdir", required=True, help="the run's --outdir (results_test for -profile test)")
     ap.add_argument("--expected-dir", default=os.path.join(HERE, "expected"))
+    ap.add_argument("--paper", default=os.path.join(HERE, "expected", "paper_table2_navrongo_dbs.tsv"),
+                    help="Girgis et al. Table 2 zero counts (the whole-cohort answer in expected_dbs87/ shares it)")
     ap.add_argument("--samples", default=os.path.join(HERE, "samples.csv"))
     ap.add_argument("--min-cov", type=float, default=MSP1_MIN_COV,
                     help="the run's --min_cov (default 50, as in the test profile)")
@@ -117,7 +119,7 @@ def main():
     exp_panel = read_tsv(os.path.join(a.expected_dir, "expected_panel_calls.tsv"))
     exp_cov = read_tsv(os.path.join(a.expected_dir, "expected_coverage.tsv"))
     exp_k13 = read_tsv(os.path.join(a.expected_dir, "expected_k13_who.tsv"))
-    paper = read_tsv(os.path.join(a.expected_dir, "paper_table2_navrongo_dbs.tsv"))
+    paper = read_tsv(a.paper)
     samples = sorted({r["sample_id"] for r in exp_panel})
     # Table 2 is about Navrongo dried blood spots only; the venous mock sample is outside it.
     dbs = {r["sample_id"] for r in read_csv(a.samples) if r["sample_type"] == "Dried blood spot"}
