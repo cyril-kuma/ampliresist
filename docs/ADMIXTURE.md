@@ -89,8 +89,8 @@ about the clone shows there. So a position that meets the condition in at least 
 (`--systematic_min_runs`), is treated as **platform noise** and ignored by rule 2 for that
 flowcell; `select_donors.R` prints the positions it ignored. With fewer than five runs nothing is
 ignored, so a small fetch yields few donors. The positions ignored on DBS A include **dhfr 175, the DHFR C59R panel position**: its second
-bases (G at 7% forward and 4% reverse in one run, T at 1% forward and 14% reverse) are noise in
-most runs, so a donor is **not screened for a real C59R minor clone** here beyond the pipeline's
+bases (G at 6.0-7.9% forward and 3.2-3.4% reverse, T at 1.1-1.4% forward and 11.8-15.5% reverse,
+ranges over the eight runs) are present in all of them, so a donor is **not screened for a real C59R minor clone** here beyond the pipeline's
 own under-10% pooled call. A polymorphic position that is mixed in half of a flowcell's runs
 would be ignored too, which is a limit (below). On eight DBS A runs the default
 yields one donor and `--systematic_share 0.25` five; the proof of this change used 0.25 on those
@@ -99,7 +99,7 @@ the run on the published data, not assumed here.
 
 ### Mixtures (steps 4-6)
 
-For each ordered pair of donors from the **same flowcell** (for de Cesare, the same sequencing group) (A major, B minor), each marker and
+For each ordered pair of donors from the **same flowcell** (A major, B minor; de Cesare runs are not mixed by this benchmark), each marker and
 each of minor share 0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50%, depth 50, 100, 250, 500, 1,000,
 2,000, 5,000, and 20 draws: the number of minor reads is binomial (depth, share); each minor
 read takes a base and strand from B's counts at the marker, each other read from A's. The
