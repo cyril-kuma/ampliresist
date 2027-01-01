@@ -60,6 +60,8 @@ def md5(path):
 
 def fetch(acc, data):
     dest = os.path.join(data, acc + ".fastq.gz")
+    if os.path.exists(os.path.join(data, acc + ".sam.gz")):
+        return dest                  # already aligned; the reads are not needed again
     with urllib.request.urlopen(ENA % acc) as r:
         rec = list(csv.DictReader(r.read().decode().splitlines(), delimiter="\t"))[0]
     for attempt in range(12):

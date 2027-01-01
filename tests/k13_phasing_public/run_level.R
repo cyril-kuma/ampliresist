@@ -4,7 +4,7 @@
 # samples.csv: run, ont_barcode, sample_id, role. Writes <out_prefix>_support.csv and
 # <out_prefix>_haplotypes.csv.
 args <- commandArgs(FALSE)
-here <- dirname(sub("^--file=", "", args[grepl("^--file=", args)][1]))
+here <- dirname(gsub("~+~", " ", sub("^--file=", "", args[grepl("^--file=", args)][1]), fixed = TRUE))
 source(file.path(here, "..", "..", "bin", "_k13_phasing.R"))
 a <- commandArgs(TRUE)
 d <- nr_k13_read_dir(a[1])

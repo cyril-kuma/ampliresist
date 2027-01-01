@@ -1,7 +1,7 @@
 # bin/_k13_phasing.R: which kelch13 markers may be reported, and the haplotypes.
 #   Rscript tests/test_k13_phasing.R
 args <- commandArgs(FALSE)
-here <- dirname(sub("^--file=", "", args[grepl("^--file=", args)][1]))
+here <- dirname(gsub("~+~", " ", sub("^--file=", "", args[grepl("^--file=", args)][1]), fixed = TRUE))
 source(file.path(here, "..", "bin", "_k13_phasing.R"))
 
 fails <- 0
