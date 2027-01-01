@@ -65,7 +65,7 @@ nr_match_panel_samples <- function(bams, meta) {
   ps
 }
 
-nr_panel_calls <- function(counts, markers, samples, min_depth, mixed_min_frac) { {
+nr_panel_calls <- function(counts, markers, samples, min_depth, mixed_min_frac) {
   stopifnot(all(c("snp_id", "ref_is_mutant") %in% names(markers)),
             all(c("run", "ont_barcode") %in% names(samples)))
   parts <- do.call(rbind, strsplit(markers$snp_id, "_", fixed = TRUE))
