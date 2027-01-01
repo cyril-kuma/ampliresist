@@ -448,7 +448,7 @@ assets/
 tests/drag1_public/      public test: sample list, fetch, expected answer, checker
 envs/                    one conda env per tool (exact pins); also the image recipes
 containers/              Dockerfile.tool + build_images.sh (per-tool images)
-docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/, PUBLIC_TEST.md
+docs/                    workflow.mmd/.png, analysis policy, marker catalogue, provenance/, PUBLIC_TEST.md, ADMIXTURE.md
 ```
 
 ## Notes

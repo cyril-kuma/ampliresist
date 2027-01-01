@@ -36,7 +36,10 @@ jobs:
           set -e
           for t in tests/test_*.R; do echo "== $t"; Rscript "$t"; done
       - name: Python tests
-        run: python3 tests/test_controls.py
+        run: |
+          set -e
+          python3 tests/test_controls.py
+          python3 tests/admixture/test_admixture.py
       - name: Shell tests
         run: |
           set -e
