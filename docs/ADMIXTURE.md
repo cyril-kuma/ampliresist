@@ -26,7 +26,7 @@ having no rows, never as passing.
 | Study | Runs | What | Flowcell and barcode from |
 |---|---|---|---|
 | PRJEB60231, Girgis et al. 2023 | 211 | DRAG1 field samples: 88 dried blood spots on flowcells DBS A-D (R10.4.1), 123 venous blood on VB A-F (R10.4) | Supplementary Table 6 |
-| PRJNA956048, de Cesare et al. 2024 | 103 | 23 lab-line runs (3D7, Dd2, HB3, GB4, Cambodian lines), 24 lab mixtures, 56 field samples; NOMADS primers | ENA library name (flowcell = `nomads8` / `nomads16`); the barcode is a label assigned in accession order |
+| PRJNA956048, de Cesare et al. 2024 | 103 | 23 lab-line runs (3D7, Dd2, HB3, GB4, Cambodian lines), 24 lab mixtures, 56 field samples; NOMADS primers | ENA library name: the first three words (`nomads8_flg_mock`, `nomads8_minion_dbs`, `nomads16_minion_mock`, `nomads16_minion_dbs`) name a sequencing group, not a flowcell; the barcode is a label assigned in accession order |
 
 ENA lists 104 runs for PRJNA956048; one has no reads and is left out. The de Cesare
 lab mixtures are never donors. The de Cesare reads are on other primers than the
@@ -37,7 +37,7 @@ excludes them and `donors.tsv` says why.
 
 ```bash
 # 1. Reads, verified by md5 and read/base counts (ENA first, NCBI as the fallback)
-tests/admixture/fetch_data.py --dest /data/admixture            # everything, about 14 GB
+tests/admixture/fetch_data.py --dest /data/admixture            # everything, about 17.8 GB (7.7 GB PRJEB60231, 10.1 GB PRJNA956048)
 tests/admixture/fetch_data.py --dest /data/admixture --flowcell DBS_A --limit 8   # a small start
 
 # 2. Donor base counts: stage 07's minimap2 command in the pipeline's image, then
@@ -48,7 +48,11 @@ tests/admixture/donor_counts.py --data /data/admixture --out /data/admixture_cou
 Rscript tests/admixture/select_donors.R --counts /data/admixture_counts --out donors.tsv
 
 # 4-6. Seeded mixtures, the pipeline's nr_panel_calls, scores with 95% intervals
-Rscript tests/admixture/mix_score.R --counts /data/admixture_counts --donors donors.tsv --out scores/
+#    blood spots and venous blood are scored apart (their noise differs); de Cesare's runs are not donors
+Rscript tests/admixture/mix_score.R --counts /data/admixture_counts --donors donors.tsv \
+    --flowcell DBS_A,DBS_B,DBS_C,DBS_D --out scores_dbs/
+Rscript tests/admixture/mix_score.R --counts /data/admixture_counts --donors donors.tsv \
+    --flowcell VB_A,VB_B,VB_C,VB_D,VB_E,VB_F --out scores_vb/
 
 # 7. Read-level check through the whole pipeline
 tests/admixture/make_synthetic_flowcells.py --data /data/admixture --donors donors.tsv --out /data/mix
@@ -72,8 +76,8 @@ A run is a **single-clone donor** when both hold:
    (`assets/resources/amplicon_gene_positions.csv`). Positions with fewer than 100
    reads on a strand are not assessed.
 
-Requiring both strands keeps strand-specific context noise (for example dhfr C59R, about 1%
-forward and 14% reverse in R10.4.1 blood spots) from failing a donor. de Cesare's lab lines
+Requiring both strands keeps strand-specific noise (a base at 1-14% on one strand only) from failing a donor.
+de Cesare's lab lines
 are single clones by label: they skip rule 2 and still need rule 1. Lab mixtures are never
 donors. `donors.tsv` gives every run's verdict and the reason.
 
@@ -84,15 +88,18 @@ about the clone shows there. So a position that meets the condition in at least 
 `--systematic_share 0.5`) of the runs of a flowcell, when at least five runs were assessed
 (`--systematic_min_runs`), is treated as **platform noise** and ignored by rule 2 for that
 flowcell; `select_donors.R` prints the positions it ignored. With fewer than five runs nothing is
-ignored, so a small fetch yields few donors. A polymorphic position that is mixed in half of a
-flowcell's runs would be ignored too, which is a limit (below). On eight DBS A runs the default
+ignored, so a small fetch yields few donors. The positions ignored on DBS A include **dhfr 175, the DHFR C59R panel position**: its second
+bases (G at 7% forward and 4% reverse in one run, T at 1% forward and 14% reverse) are noise in
+most runs, so a donor is **not screened for a real C59R minor clone** here beyond the pipeline's
+own under-10% pooled call. A polymorphic position that is mixed in half of a flowcell's runs
+would be ignored too, which is a limit (below). On eight DBS A runs the default
 yields one donor and `--systematic_share 0.25` five; the proof of this change used 0.25 on those
 eight runs because it had no more. Whether the full flowcells give enough donors is a finding of
 the run on the published data, not assumed here.
 
 ### Mixtures (steps 4-6)
 
-For each ordered pair of donors from the **same flowcell** (A major, B minor), each marker and
+For each ordered pair of donors from the **same flowcell** (for de Cesare, the same sequencing group) (A major, B minor), each marker and
 each of minor share 0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50%, depth 50, 100, 250, 500, 1,000,
 2,000, 5,000, and 20 draws: the number of minor reads is binomial (depth, share); each minor
 read takes a base and strand from B's counts at the marker, each other read from A's. The
@@ -104,7 +111,7 @@ that file; nothing in the benchmark re-implements a call. Each pair's draws are 
 At a marker the truth is a mixture only where the two donors' majority alleles differ and the
 share is above 0. Direction is named by what the minor donor carries: `resistant_minor` (a
 resistant minor in a sensitive background) or `sensitive_minor`. Otherwise (same allele, or
-share 0) it is one allele, and any mixed flag is a false flag (`direction = none`). A donor
+share 0) it is one allele, and any mixed flag is a false flag: `direction` is `none` where the donors carry the same allele, and a share-0 row of a discordant pair keeps its direction with `kind = false_flag`. A donor
 that is itself flagged mixed, or without a majority allele, at a marker is not used there.
 
 `scores.tsv` has one row per marker (and `ALL`, pooling the markers), direction, set share

@@ -135,8 +135,10 @@ adm_design <- function(shares, depths, draws)
   expand.grid(draw = seq_len(draws), depth = depths, share = shares, KEEP.OUT.ATTRS = FALSE)
 
 adm_seed <- function(seed, key) {
-  u <- utf8ToInt(key)
-  as.integer((seed + sum(u * seq_along(u))) %% 2147483000)
+  # polynomial rolling hash: names that differ anywhere, in any order, get different seeds
+  h <- 5381
+  for (u in utf8ToInt(key)) h <- (h * 131 + u) %% 2147483629
+  as.integer((h + seed) %% 2147483629)
 }
 
 # Base-count rows of the donors: one row per donor per panel position, as nr_panel_calls reads them.
@@ -216,10 +218,10 @@ adm_boot_weights <- function(pairs, reps, seed) {
   set.seed(adm_seed(seed, "bootstrap"))
   donors <- sort(unique(c(pairs$a, pairs$b)))
   ia <- match(pairs$a, donors); ib <- match(pairs$b, donors)
-  t(vapply(seq_len(reps), function(i) {
+  t(matrix(vapply(seq_len(reps), function(i) {
     m <- tabulate(sample.int(length(donors), replace = TRUE), length(donors))
     as.numeric(m[ia] * m[ib])
-  }, numeric(nrow(pairs))))
+  }, numeric(nrow(pairs))), nrow = nrow(pairs)))
 }
 
 # cells: rows from adm_score_pair plus columns a, b (donor ids). Returns one table per

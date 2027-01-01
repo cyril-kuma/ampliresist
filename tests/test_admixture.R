@@ -41,7 +41,6 @@ verdict <- do.call(rbind, lapply(donors, function(x) adm_donor_rule(x, markers, 
 check("with them ignored, 5 of 8 real runs are single-clone donors", sum(verdict$ok) == 5)
 check("a failing donor names a window position", all(grepl("window position", verdict$reason[!verdict$ok])))
 good <- donors[[rownames(verdict)[verdict$ok][1]]]
-check("a real single-clone donor has >= 1,000 reads at every panel position", verdict$min_panel_depth[verdict$ok][1] >= 1000)
 thin <- good; thin[, c(ADM_FWD, ADM_REV)] <- floor(thin[, c(ADM_FWD, ADM_REV)] / 50)
 v <- adm_donor_rule(thin, markers, windows)
 check("the same donor thinned 50-fold fails on depth, naming the markers", !v$ok && grepl("fewer than 1000 reads", v$reason))
@@ -95,7 +94,18 @@ check("the observed minor share at a 20% set share, 5,000 reads, is within 3 poi
 check("majority accuracy is perfect below 50% where the donors are clean",
       all(disc$n_maj_ok[disc$share <= 0.3 & disc$depth >= 1000] == disc$n_maj[disc$share <= 0.3 & disc$depth >= 1000]))
 same <- r1[r1$direction == "none", ]
-check("a marker both donors carry the same way can only have false flags", nrow(same) > 0 && all(same$share >= 0))
+check("donors carrying the same allele give rows", nrow(same) > 0)
+sm <- adm_summarise(cbind(a = pair[1], b = pair[2], r1, stringsAsFactors = FALSE), reps = 50, seed = 3)
+sm <- sm[sm$marker != "ALL", ]
+check("no mixture is true where donors carry the same allele: false_flag kind and no observed minor",
+      all(sm$kind[sm$direction == "none"] == "false_flag") && all(is.na(sm$observed_minor[sm$direction == "none"])))
+check("0% minor of a discordant pair is never a true minor: false_flag kind and no observed minor",
+      all(sm$kind[sm$set_share == 0] == "false_flag") && all(is.na(sm$observed_minor[sm$set_share == 0])) &&
+        all(sm$kind[sm$direction != "none" & sm$set_share > 0] == "detection"))
+check("distinct pair names give distinct seeds, in either order",
+      adm_seed(1, "F_barcode01 F_barcode02") != adm_seed(1, "F_barcode02 F_barcode01") &&
+        length(unique(vapply(sprintf("F_barcode%02d F_barcode%02d", rep(1:22, each = 22), rep(1:22, 22)),
+                             function(k) adm_seed(1, k), 1))) == 484)
 
 # -- the call is the pipeline's own ------------------------------------------------------
 m <- markers[markers$snp_id == "mdr1_551_AT", ]

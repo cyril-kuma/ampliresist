@@ -10,7 +10,7 @@ Two studies, both ONT amplicon reads on Plasmodium falciparum:
               counts from the ENA file report.
   PRJNA956048 de Cesare et al. 2024, lab lines (3D7, Dd2, HB3, GB4, Cambodian lines), lab
               mixtures and field samples on NOMADS primers. ENA gives no barcode, so the
-              flowcell is the library prefix (nomads8, nomads16) and the barcode is a label
+              "flowcell" is the sequencing group, the first three words of the library name (nomads8_flg_mock, nomads8_minion_dbs, nomads16_minion_mock, ...: the primer panel, the device and the sample type), and the barcode is a label
               assigned here in run-accession order; it is never used as a sheet barcode of
               a real run. Runs with zero reads are left out.
 
@@ -90,11 +90,11 @@ def decesare():
         rows.append({
             "run_accession": acc, "study": "PRJNA956048", "sample_accession": x["sample_accession"],
             "sample_label": x["sample_alias"] + " (" + title + ")",
-            "flowcell": x["library_name"].split("_")[0], "barcode": "", "donor_kind": kind,
+            "flowcell": "_".join(x["library_name"].split("_")[:3]), "barcode": "", "donor_kind": kind,
             "chemistry": "NOMADS primers", "ont_seq_date": "", "fastq_url": "https://" + x["fastq_ftp"],
             "fastq_md5": x["fastq_md5"], "fastq_bytes": x["fastq_bytes"],
             "read_count": x["read_count"], "base_count": x["base_count"],
-            "source": "ENA PRJNA956048 (flowcell = library prefix, barcode = label)"})
+            "source": "ENA PRJNA956048 (flowcell = sequencing group from the library name, barcode = label)"})
     seen = {}
     for r in rows:
         seen[r["flowcell"]] = seen.get(r["flowcell"], 0) + 1

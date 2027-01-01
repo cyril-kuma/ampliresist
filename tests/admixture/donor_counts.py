@@ -13,8 +13,9 @@ the image, the arguments and the counting script are read from the pipeline's ow
 output names follow the pipeline's, `<flowcell>_<barcode>_<gene>.base_counts.tsv`, so
 bin/_panel_calls.R reads them unchanged.
 
-Input is either a manifest + fetch folder (--data, as written by fetch_data.py) or explicit
-FASTQs with --fastq-dir <dir of <flowcell>/fastq_pass/<barcode>/*.fastq.gz>.
+Input is a folder laid out as <flowcell>/fastq_pass/<barcode>/*.fastq.gz: a fetch folder
+written by fetch_data.py (--data) or any other (--fastq-dir, used for the synthetic parts).
+No manifest is read; a FASTQ must be a real file, not a symlink, so the container can mount it.
 
   tests/admixture/donor_counts.py --data /data/admixture --out /data/admixture_counts
 Use --runner local when minimap2 and samtools are on PATH, --runner docker (default) otherwise.

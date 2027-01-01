@@ -53,7 +53,8 @@ rows <- lapply(by_donor, function(x) {
        else adm_donor_rule(x, markers, windows, lab_line = kind == "lab_line",
                            ignore = systematic[[x$run[1]]])
   cbind(data.frame(donor = x$donor[1], flowcell = x$run[1], barcode = x$ont_barcode[1],
-                   run_accession = if (nrow(m)) m$run_accession[1] else NA, donor_kind = kind,
+                   run_accession = if (nrow(m)) m$run_accession[1] else NA,
+                   study = if (nrow(m)) m$study[1] else NA, donor_kind = kind,
                    stringsAsFactors = FALSE), v)
 })
 donors <- do.call(rbind, rows)

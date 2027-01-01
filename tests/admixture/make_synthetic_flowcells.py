@@ -4,8 +4,9 @@
 For each real flowcell with enough single-clone donors, build one synthetic flowcell of
 about --per-flowcell mixtures, each a barcode of FASTQ reads: n_a reads of donor A plus
 n_b reads of donor B from the same real flowcell, minor share n_b / (n_a + n_b), drawn
-without replacement with a seed. Every barcode uses a different donor pair, so no allele
-is shared by the barcodes of a flowcell except by chance, as in a real run.
+without replacement with a seed. Every barcode uses a different donor pair, but donors are
+reused across barcodes, so alleles are shared between barcodes by construction; that is what
+the run-level background check is asked to tolerate.
 
 Besides the pipeline input (runs.csv, samplesheet.xlsx, <run>/fastq_pass/<barcode>/mix.fastq.gz)
 it writes each barcode's two donor halves on their own, as parts_a/ and parts_b/ in the same

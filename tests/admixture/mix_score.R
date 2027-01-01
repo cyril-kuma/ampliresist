@@ -3,9 +3,10 @@
 # nr_panel_calls and scored (steps 4-6 of the admixture benchmark).
 #
 #   Rscript tests/admixture/mix_score.R --counts <donor_counts dir> --donors donors.tsv \
-#       --out <dir> [--draws 20] [--seed 20260101] [--boot 500] [--max_pairs N]
+#       --out <dir> --flowcell DBS_A,DBS_B,DBS_C,DBS_D [--draws 20] [--seed 20260101] [--boot 500] [--max_pairs N]
 #
-# Within each flowcell, for every ordered pair of donors (A major, B minor), minor shares
+# Run it once for the DBS flowcells and once for VB (--flowcell); de Cesare's runs are not
+# donors here. Within each flowcell, for every ordered pair of donors (A major, B minor), minor shares
 # 0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50% at depths 50, 100, 250, 500, 1,000, 2,000 and
 # 5,000 reads, --draws draws each. The minor reads of a draw are sampled from B's
 # base-by-strand counts at the marker, the others from A's. The call is nr_panel_calls
@@ -44,6 +45,14 @@ message(sprintf("[mix] min_cov=%g mixed_min_frac=%g draws=%d seed=%d", min_cov, 
 markers <- adm_markers(ROOT)
 donors <- utils::read.delim(donors_file, stringsAsFactors = FALSE)
 donors <- donors[donors$ok %in% c(TRUE, "TRUE"), ]
+# Blood spots and venous blood are scored apart (their noise differs) and de Cesare's runs are
+# a lab check, never mixture donors: pick the flowcells of one group with --flowcell DBS_A,DBS_B.
+if (!is.null(opt("flowcell"))) donors <- donors[donors$flowcell %in% strsplit(opt("flowcell"), ",")[[1]], ]
+if ("study" %in% names(donors)) donors <- donors[donors$study != "PRJNA956048", ]
+groups <- unique(sub("_.*$", "", donors$flowcell))
+if (length(groups) > 1)
+  stop("donors from more than one sample type (", paste(groups, collapse = ", "),
+       "): score DBS and VB apart with --flowcell, e.g. --flowcell DBS_A,DBS_B,DBS_C,DBS_D")
 if (nrow(donors) < 2) stop("fewer than two single-clone donors in ", donors_file)
 
 files <- list.files(counts_dir, pattern = "\\.base_counts\\.tsv$", recursive = TRUE, full.names = TRUE)

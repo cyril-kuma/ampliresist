@@ -21,7 +21,8 @@ env:
 jobs:
   # Unit tests for the scripts that carry the science: genotype calling, control
   # handling, the marker table, run discovery and the duplicate-flowcell guard.
-  # All use synthetic fixtures built on the fly; none needs containers or data.
+  # Most use synthetic fixtures built on the fly; test_admixture.R reads committed real
+  # base counts. None needs containers or a download.
   unit-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
