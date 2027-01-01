@@ -92,9 +92,6 @@
   threshold, the mixed-call fraction, the negative control, and a marker that most field
   barcodes of a run carry at a similar share is run background and is not phased. Control
   barcodes and the run's `run_background` status are labelled on every row.
-- **Read-level haplotype count for complexity of infection** (`bin/count_read_haplotypes.py`,
-  tests in `tests/test_count_read_haplotypes.py` and `tests/coi_public/`): measured on the
-  public de Cesare 2024 mocks, not yet in the pipeline's output.
 - Tests: `tests/test_k13_phasing.py`, `tests/test_k13_phasing.R` (CI), and
   `tests/k13_phasing_public/run_mixture_check.py` on de Cesare 2024 (PRJNA956048).
 
