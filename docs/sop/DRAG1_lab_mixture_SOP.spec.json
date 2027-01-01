@@ -552,6 +552,10 @@
      ]
     },
     {
+     "type": "note",
+     "text": "The 50x depth step does not run yet. At 50x the pipeline's genotype-calls step stops on an empty variant table, a defect being fixed separately. Do not start the 50x runs until that fix is in; the runs at 250x complete on the public test reads at this version."
+    },
+    {
      "type": "table",
      "caption": "Command and params file keys for each depth run",
      "layout": "compact",
