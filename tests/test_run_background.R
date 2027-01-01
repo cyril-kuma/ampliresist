@@ -73,7 +73,7 @@ check("clean run: csp is not scanned",           any(r$positions$gene == "csp"),
 check("clean run: primer-edge position outside the window is not scanned",
       any(r$positions$gene == "mdr1" & r$positions$pos == 225), FALSE)
 check("clean run: no NC is a reason, not a failure", grepl("no negative control", r$runs$reasons), TRUE)
-check("clean run: nc columns NA without an NC",  r$runs$nc_carries_shared, NA)
+check("clean run: nc columns NA without an NC",  list(r$runs$nc_over_cutoff, r$runs$nc_max_frac_of_field), list(NA, NA_real_))
 
 # --- synthetic shared contamination --------------------------------------------
 check("shared T at 8% in every sample: FAIL",   status(contaminate(cl, "R1", 0.08), s1), "FAIL")
@@ -118,21 +118,50 @@ nc <- function(depth, f) cell("R1", "barcode23", "mdr1", 256, "A", "T", depth_f 
 pc <- cell("R1", "barcode24", "mdr1", 256, "A", "T", depth_f = 2500, depth_r = 2500, f_fwd = 0.001)
 s_ctrl <- rbind(s1, data.frame(run = "R1", ont_barcode = c("barcode23", "barcode24"),
                                sample_id = c("NC", "PC"), role = c("negative", "positive")))
+# Field depth is 1000 reads per cell, so the NC's fraction of the field median is depth / 1000.
 rn <- nr_run_background(rbind(cc, nc(24, 0.7), pc), s_ctrl, win)
 pn <- rn$positions[rn$positions$flagged, ]
-check("NC with 24 reads at a flagged position carries the shared allele", rn$runs$nc_carries_shared, TRUE)
-check("... named as a reason",                   grepl("negative control carries the shared allele", rn$runs$reasons), TRUE)
-check("... with its reads of each base",         c(pn$nc_reads_base_1, pn$nc_reads_base_2), c(8, 16))
+check("NC at a flagged position: its reads of each base", c(pn$nc_reads_base_1, pn$nc_reads_base_2), c(8, 16))
+check("... 2.4% of the field median is background, not named", grepl("negative control", rn$runs$reasons), FALSE)
 check("NC does not count as a field barcode",    pn$n_eligible, 22L)
+check("NC fraction of field",                    pn$nc_frac_of_field, 0.024)
 check("PC evidence: its fraction of base 1",     pn$pc_frac_base_1, 0.9992)
 check("a clean PC does not clear the run",       rn$runs$status, "FAIL")
-check("NC under min_depth is not reported as reaching it", rn$runs$nc_reaches_min_depth, FALSE)
-rn5 <- nr_run_background(rbind(cc, nc(5, 0.6), pc), s_ctrl, win)
-check("NC with 5 reads: does not carry it",      rn5$runs$nc_carries_shared, FALSE)
-rn_deep <- nr_run_background(rbind(cl, nc(400, 0.001), pc), s_ctrl, win)
-check("NC reaching min_depth is reported",       rn_deep$runs$nc_reaches_min_depth, TRUE)
-check("... as a reason",                         grepl("negative control reaches 50 reads", rn_deep$runs$reasons), TRUE)
-check("... and alone it does not fail a clean run", rn_deep$runs$status, "PASS")
+check("NC max depth is kept",                    rn$runs$nc_max_depth, 24)
+
+# NC at 1% of the field median: background
+r1 <- nr_run_background(rbind(cl, nc(10, 0.7)), s_ctrl, win)
+check("NC at 1% (10 reads): not over the cutoff", r1$runs$nc_over_cutoff, FALSE)
+check("... run passes",                          r1$runs$status, "PASS")
+check("... max fraction reported",               r1$runs$nc_max_frac_of_field, 0.01)
+# NC at 10%: over the cutoff, fails a run with no flagged position
+r10 <- nr_run_background(rbind(cl, nc(100, 0.7)), s_ctrl, win)
+check("NC at 10%: over the cutoff",              r10$runs$nc_over_cutoff, TRUE)
+check("... fails a run with no flagged position", r10$runs$status, "FAIL")
+check("... reason names gene:pos and the percentage",
+      grepl("negative control over the cutoff.*mdr1:256 \\(10\\.0%, 100 reads\\)", r10$runs$reasons), TRUE)
+check("... the position is a row of the check table even with no field barcode carrying it",
+      any(r10$positions$gene == "mdr1" & r10$positions$pos == 256 & r10$positions$nc_over), TRUE)
+check("... the reason gives the count and the highest position",
+      grepl("at 1 position, highest mdr1:256 \\(10\\.0%, 100 reads\\)", r10$runs$reasons), TRUE)
+# NC over at several positions: one short reason, every position in the table
+rm <- nr_run_background(rbind(cl, nc(100, 0.7), cell("R1", "barcode23", "mdr1", 551, "T", "A", depth_f = 120, depth_r = 120)), s_ctrl, win)
+check("NC over at two positions: reason counts them and names the highest",
+      grepl("at 2 positions, highest mdr1:551 \\(24\\.0%, 240 reads\\)", rm$runs$reasons), TRUE)
+check("... and only the highest position is named in the reason", grepl("mdr1:256", rm$runs$reasons, fixed = TRUE), FALSE)
+check("... both positions are rows", sum(rm$positions$nc_over %in% TRUE), 2L)
+# 9 reads of a run whose depth is so low that they are 18%: under the 10-read floor
+thin_run <- do.call(rbind, lapply(bcs[1:22], function(b) cell("R1", b, "mdr1", 256, "A", "T",
+                                                               depth_f = 25, depth_r = 25, f_fwd = 0)))
+r9 <- nr_run_background(rbind(thin_run, cell("R1", "barcode23", "mdr1", 256, "A", "T", depth_f = 5, depth_r = 4)),
+                        s_ctrl[s_ctrl$sample_id != "PC", ], win)
+check("NC with 9 reads at 18% of the field median: under the floor", r9$runs$nc_over_cutoff, FALSE)
+check("... fraction is 18%",                     r9$runs$nc_max_frac_of_field, 0.18)
+check("... run passes",                          r9$runs$status, "PASS")
+# no assessed position: nc_over_cutoff is NA
+rna <- nr_run_background(rbind(clean_run("R1", n = 4), nc(100, 0.7)), rbind(field("R1", 4), s_ctrl[23, ]), win)
+check("no assessed position: nc_over_cutoff NA", rna$runs$nc_over_cutoff, NA)
+check("... NOT_ASSESSABLE",                      rna$runs$status, "NOT_ASSESSABLE")
 
 # --- runs are judged separately in a pooled cohort --------------------------------------
 pooled <- rbind(contaminate(cl, "R1", 0.15), clean_run("R4"))
