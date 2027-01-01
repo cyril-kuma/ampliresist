@@ -339,8 +339,28 @@ Every run writes the versions it actually used to `pipeline_info/software_versio
     01_coverage_qc/  02_genotype_calls/  03_frequencies/
     04_summary/                      plots only
     05_complexity/
+    06_k13_phasing/                  per-barcode kelch13 read phasing
   pipeline_info/                     timeline, report, trace, DAG, software_versions.yml
 ```
+
+### kelch13 marker phasing
+
+One kelch13 amplicon read spans all 23 WHO marker codons (P441L to A675V), so which
+markers sit on the same molecule can be read from the read. `04_resistance/06_k13_phasing/`
+holds two tables per barcode (`bin/phase_k13_markers.py`, rules in its header):
+
+- `*.k13_marker_support.tsv`: per WHO marker, reads whose codon is callable, and how
+  many carry the reference amino acid, the marker amino acid or another. A read with a
+  deletion or insertion in the codon is uncallable, never wild type. Codons are
+  translated whole, so two changes in one codon read as one codon.
+- `*.k13_haplotypes.tsv`: markers seen on >= 5 reads and >= 5% of callable reads are
+  the candidates; each read callable at every candidate gets a haplotype (`WT`, `C580Y`,
+  `R539T+C580Y`), and `cis_combination` is `TRUE` for a combination on one read. Reads
+  that stop short of, or have an indel in, a candidate codon are counted as unphased.
+
+This is the composition of the reads, not a parasite count: it does not say how many
+clones there are. Checked on the public de Cesare 2024 CamC580Y + wild-type mixture
+series (`tests/k13_phasing_public/`, results in the changelog).
 
 Key genotype files in `04_resistance/02_genotype_calls/`:
 
@@ -409,6 +429,8 @@ is not confirmed.
 | `nextflow run . -profile docker -stub-run …` | validates the whole channel topology, in seconds once the images are present |
 | `nextflow run . -profile test,docker` | **public** end-to-end run on five published DRAG1 samples (Girgis et al. 2023, ENA PRJEB60231): four blood spots, one per flowcell, and a public venous-blood run that carries msp1, about 3 minutes. Fetch the reads and the Clair3 model first with `tests/drag1_public/fetch_test_data.py`; then `tests/drag1_public/check_results.py --outdir results_test` passes or fails the run against answers that do not come from the pipeline (a reads-only recount and the paper's Table 2). Runbook for a fresh machine: [docs/PUBLIC_TEST.md](docs/PUBLIC_TEST.md). |
 | `nextflow run . -profile test_private,docker` | the earlier run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). **That data is study data and is not distributed**, so this only works where it exists locally. |
+| `python3 tests/test_k13_phasing.py` | kelch13 read phasing on synthetic reads with a known answer: mutants in cis and in trans, an indel in a codon, a read that stops short, two changes in one codon, BAM against SAM reading |
+| `tests/k13_phasing_public/run_mixture_check.py --workdir <dir>` | kelch13 phasing against the public de Cesare 2024 two-clone mixture series (PRJNA956048, about 0.7 GB, minimap2 and samtools or docker) |
 | `python3 tests/drag1_public/test_check_results.py` | the public test's checker passes a faithful result and fails each injected fault; no reads or containers |
 | `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |
