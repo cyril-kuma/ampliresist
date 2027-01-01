@@ -213,12 +213,12 @@
       [
        "FC-A",
        "NC (no-template control; the pipeline needs one per flow cell)",
-       "Clonal control: pure Dd2, prepared as the 0% mixture in Step 3"
+       "Clonal control, sample ID Control_Dd2: pure Dd2 tube made in Step 3, read as a positive control"
       ],
       [
        "FC-B",
        "NC (no-template control; the pipeline needs one per flow cell)",
-       "Clonal control: pure 3D7, prepared as the 0% mixture in Step 3"
+       "Clonal control, sample ID Control_3D7: pure 3D7 tube made in Step 3, read as a positive control"
       ]
      ]
     },
@@ -392,7 +392,8 @@
       "Label one tube per mixture with the series, the share and the replicate (R1 or R2), for example DRAG1LM_A_7p5_R2.",
       "Add the major volume of S1 of the major clone to the tube, then the minor volume from the stock named in the table, then EB to 15.0 µL.",
       "Mix by pipetting up and down five times. Spin down.",
-      "Record the volumes actually pipetted, and the Qubit values they came from, in the run record."
+      "Record the volumes actually pipetted, and the Qubit values they came from, in the run record.",
+      "Make two clonal-control tubes by the 0% recipe: 10.0 µL of S1 of 3D7, labelled Control_3D7, and 10.0 µL of S1 of Dd2, labelled Control_Dd2, each with 5.0 µL of EB to 15.0 µL. Record their Qubit values with the mixtures, and carry each tube through Steps 4 and 5 like a mixture."
      ]
     },
     {
@@ -639,7 +640,7 @@
      "steps": [
       "Record the three bars, the date and the flow cell IDs in the run record before opening any result.",
       "For each depth, score each cell at that cell's own depth, read from the depth column of the panel read-call table, not at the --min_cov setting. Read the mixed flag and the observed minor fraction of every library at each marker where the two clones differ.",
-      "Report mdr1 Y184F (the A-to-T change) in its own rows, separately for series A (3D7 major) and series B (Dd2 major), so that a miss in one direction is not averaged away by the other.",
+      "Report mdr1 Y184F in its own rows, separately for series A and series B, as a false-flag check: both clones carry Y at codon 184, so every 0% library should show no minor allele there.",
       "Compare each result to its bar, and write a table by marker and depth that lists every library.",
       "Report every missed bar with its marker, depth and share. Do not change a bar or the mixed rule after seeing the results."
      ]
@@ -661,7 +662,8 @@
       "The series mixes DNA by mass. It has no allowance for PCR bias between the two clones, for chimeras or for parasite-density dropout at low parasite numbers.",
       "Only markers where 3D7 and Dd2 carry different alleles can show a detection. Other markers are reported as having no detection rows, never as passing.",
       "Depth is set by subsampling, so it does not reproduce the sampling noise of a lower-yield sequencing run.",
-      "Two libraries per share and direction give few independent mixtures; the intervals are wide."
+      "Two libraries per share and direction give few independent mixtures; the intervals are wide.",
+      "This clone pair cannot test detection at mdr1 Y184F: both clones carry Y at codon 184, so no mixture has a minor F allele there. A venous-blood test has missed that change before. A detection test there would need a clone that carries 184F, such as 7G8 or HB3; choosing one is a design decision for the lab."
      ]
     }
    ]
