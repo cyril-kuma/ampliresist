@@ -51,8 +51,10 @@ class ManifestTest(unittest.TestCase):
         with open(os.path.join(HERE, "..", "drag1_public", "samples.csv"), newline="") as fh:
             for s in csv.DictReader(fh):
                 m = by_acc[s["ena_run_accession"]]
-                self.assertEqual((m["flowcell"], m["barcode"], m["fastq_md5"], m["read_count"]),
-                                 (s["run_name"], s["barcode"], s["fastq_md5"], s["read_count"]))
+                self.assertEqual((m["fastq_md5"], m["read_count"]), (s["fastq_md5"], s["read_count"]))
+                # A standalone mock sample (run_name MOCK_*) relabels a run that also sits on a real flowcell.
+                if not s["run_name"].startswith("MOCK_"):
+                    self.assertEqual((m["flowcell"], m["barcode"]), (s["run_name"], s["barcode"]))
 
     def test_decesare_lab_lines_are_labelled_by_sample_title(self):
         lines = [r for r in self.rows if r["donor_kind"] == "lab_line"]
