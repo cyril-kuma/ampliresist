@@ -223,7 +223,7 @@ PASS  coverage        all 5 samples above threshold on crt, dhfr, dhps, mdr1, k1
 PASS  msp1            31 msp1 records, all in G22B015_V1
 PASS  paper           no zero-count Table 2 marker resistant and no WHO kelch13 marker in 4 dried blood spots
 PASS  reads vs paper  the reads-only answer agrees with Table 2's zero counts and kelch13
-PASS  csp             4 samples read completely over the C-terminal window, 30 amino-acid changes, all within residues 288-362
+PASS  csp             5 samples read completely over the C-terminal window, 37 amino-acid changes, all within residues 288-362
 
 RESULT: PASS (all 9 checks)
 ```
@@ -279,8 +279,6 @@ because Nextflow's task PATH breaks on a path with a space.
 
 Not run:
 
-- A full test-profile run with the csp amino-acid tables (only stage 13 was re-run
-  on the archived inputs).
 - Any Docker setting smaller than 6 CPUs / 11.6 GB (for example 4 CPUs / 8 GB).
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
   is untested there.

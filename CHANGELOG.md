@@ -17,7 +17,7 @@
   A codon with too few reads makes the haplotype `NA`; it is never read as 3D7.
   The existing nucleotide tables are unchanged. New resource
   `assets/resources/csp_cds_3d7.fasta`, and `tests/test_csp_haplotypes.R`.
-- `tests/drag1_public/check_results.py` has an eighth check: every test sample's
+- `tests/drag1_public/check_results.py` has a csp check: every test sample's
   C-terminal haplotype is read completely and carries no amino-acid change outside
   residues 288-362, the range Girgis et al. 2023 report.
 
