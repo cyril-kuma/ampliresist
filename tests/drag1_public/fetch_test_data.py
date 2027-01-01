@@ -59,11 +59,9 @@ CLAIR3_SHA256 = {
     "pileup.pt": "295d1306d568066559d1d0642359fd8e693d4b3e268eb2c215f83dca4f9800f9",
 }
 
-SHEET_COLUMNS = ["project", "assay", "run_id", "ont_multiplex_group", "ont_seq_date",
-                 "ont_flowcell_no", "ont_barcode", "sample_id", "specimen_id", "sample_code",
-                 "sample_status", "sample_material", "species", "sibling_species",
-                 "bioclimatic_zone", "collection_region", "collection_site", "latitude",
-                 "longitude", "patient_id", "status", "notes"]
+SHEET_COLUMNS = ["Sequencing_type", "Assay", "sample_id", "patient_id", "collection_region",
+                 "collection_site", "ont_multiplex_group", "ont_seq_date", "ont_flowcell_no",
+                 "ont_barcode", "status", "notes", "project", "sample_material"]
 
 
 def log(msg):
@@ -252,11 +250,12 @@ def write_inputs(dest, samples):
     rows = [SHEET_COLUMNS]
     for s in sorted(samples, key=lambda s: (s["run_name"], s["barcode"])):
         rows.append([
-            "Girgis2023_PRJEB60231", "DRAG1", s["run_name"], s["run_name"], s["ont_seq_date"],
-            s["ont_flowcell_group"], s["barcode"], s["sample_id"], s["ena_sample_accession"],
-            s["sample_id"], "", s["sample_type"], "Plasmodium falciparum", "", "",
-            "Upper East", s["collection_site"], "", "", s["sample_id"], "",
-            "ENA %s; Girgis et al. 2023 Supplementary Table 6" % s["ena_run_accession"],
+            "Amplicon_Sequencing_01", "DRAG1", s["sample_id"], s["sample_id"], "Upper East",
+            s["collection_site"], s["run_name"], s["ont_seq_date"], s["ont_flowcell_group"],
+            s["barcode"], "",
+            "ENA %s, %s; Girgis et al. 2023 Supplementary Table 6"
+            % (s["ena_run_accession"], s["ena_sample_accession"]),
+            "Girgis2023_PRJEB60231", s["sample_type"],
         ])
     write_xlsx(os.path.join(dest, "samplesheet.xlsx"), "samplesheet", rows)
     log("wrote %s and %s (%d runs, %d samples)" % (os.path.join(dest, "runs.csv"),
