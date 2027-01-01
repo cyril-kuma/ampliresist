@@ -12,6 +12,7 @@ source(file.path(NR_BIN, "_setup.R"))
 source(file.path(NR_BIN, "_panel_calls.R"))
 source(file.path(NR_BIN, "_call_class.R"))
 source(file.path(NR_BIN, "_run_background.R"))
+source(file.path(NR_BIN, "_csp_haplotypes.R"))
 
 ########### R script: per-sample genotype/haplotype calls.
 ### Panel markers are genotyped from read counts at each position (stage 12b,
@@ -37,6 +38,10 @@ out_keysnp_allsamp_genotypes_samprows_fn <- file.path(analysis_dr_2, paste0(MinI
 out_k13_calls_info_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_k13_variant_info.csv")) # for k13_snps_allsamps_df
 out_csp_genotypes_long_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_nref_genotype_calls_long.csv")) # for vcf_tbl_all_csp
 out_csp_genotypes_samps_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_genotype_calls_samplecols.csv")) # for csp_samp_calls
+out_csp_aa_changes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_ctd_aa_changes_long.csv")) # csp_changes
+out_csp_haplotypes_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_ctd_haplotypes_samplerows.csv")) # csp_haps
+out_csp_hap_freq_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_ctd_haplotype_frequencies.csv")) # csp_hap_freq
+out_csp_residue_freq_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_csp_ctd_residue_frequencies.csv")) # csp_residue_freq
 out_msp1_genotypes_long_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_msp1_nref_genotype_calls_long.csv")) # for vcf_tbl_all_msp1
 out_plot_msp1_genetic_distance_fn <- file.path(analysis_dr_2, paste0(MinION_run_name, "_plot_msp1_genetic_distance_NJT.png")) # for msp1 NJT
 
@@ -1282,6 +1287,27 @@ head(csp_samp_calls)
 
 
 
+############### csp C-terminal amino-acid changes and haplotypes (codons 272-381)
+# From the same read counts as the panel markers, not from the Clair3 records above:
+# Clair3 writes no record where the reads are mixed, and "no record" must not read
+# as 3D7. Rules in bin/_csp_haplotypes.R.
+csp_cds <- nr_read_cds(file.path(resource_dir, "csp_cds_3d7.fasta"))
+csp_codons <- nr_csp_codon_calls(base_counts$counts, panel_samples, csp_cds, genetic_code,
+                                 min_depth = min_snp_dp, mixed_min_frac = mixed_min_frac)
+csp_ok <- amplicon_ok[amplicon_ok$gene == "csp", ]
+csp_ok <- setNames(csp_ok$amplicon_ok, csp_ok$sample_id)
+csp_haps <- nr_csp_haplotypes(csp_codons, csp_ok)
+csp_haps$run_background <- run_bg_of(csp_haps$sample_id)
+csp_changes <- nr_csp_changes(csp_codons)
+csp_changes$run_background <- run_bg_of(csp_changes$sample_id)
+csp_hap_freq <- nr_csp_haplotype_frequencies(csp_haps)
+csp_residue_freq <- nr_csp_residue_frequencies(csp_codons, csp_haps)
+message("[stage2] csp C-terminal haplotypes: ", sum(csp_haps$status == "called"), " of ", nrow(csp_haps),
+        " samples read completely over codons ", NR_CSP_CTD_FIRST, "-", NR_CSP_CTD_LAST,
+        "; ", sum(!csp_changes$in_published_range & !(csp_changes$change %in% "synonymous")),
+        " amino-acid change(s) outside residues ", paste(NR_CSP_PUBLISHED_RANGE, collapse = "-"))
+
+
 ############### Save outputs
 
 # Core drug resistance SNP info in various formats
@@ -1311,3 +1337,9 @@ write.csv(k13_snps_allsamps_df, file=out_k13_calls_info_fn, row.names=FALSE)
 vcf_tbl_all_csp$run_background <- run_bg_of(vcf_tbl_all_csp$sample_id)
 write.csv(vcf_tbl_all_csp, file=out_csp_genotypes_long_fn, row.names=FALSE)
 write.csv(csp_samp_calls, file=out_csp_genotypes_samps_fn, row.names=FALSE)
+# csp C-terminal amino-acid tables. One row per sample in the haplotype table; the
+# changes table lists every non-reference codon, synonymous ones included.
+write.csv(csp_changes, file=out_csp_aa_changes_fn, row.names=FALSE)
+write.csv(csp_haps, file=out_csp_haplotypes_fn, row.names=FALSE)
+write.csv(csp_hap_freq, file=out_csp_hap_freq_fn, row.names=FALSE)
+write.csv(csp_residue_freq, file=out_csp_residue_freq_fn, row.names=FALSE)

@@ -8,6 +8,19 @@
   2026-12-21 mixture validation and no DRAG1 lab-mixture series has been sequenced. Passing
   `--mixed_rule` now warns as an unknown parameter and has no effect.
 
+## Unreleased: csp amino-acid haplotypes (2027-01)
+
+- **Stage 13 translates the csp C-terminal domain (codons 272-381) to amino acids
+  and writes a haplotype table**, from the same read counts as the panel markers:
+  `*_csp_ctd_haplotypes_samplerows.csv`, `*_csp_ctd_aa_changes_long.csv`,
+  `*_csp_ctd_haplotype_frequencies.csv` and `*_csp_ctd_residue_frequencies.csv`.
+  A codon with too few reads makes the haplotype `NA`; it is never read as 3D7.
+  The existing nucleotide tables are unchanged. New resource
+  `assets/resources/csp_cds_3d7.fasta`, and `tests/test_csp_haplotypes.R`.
+- `tests/drag1_public/check_results.py` has an eighth check: every test sample's
+  C-terminal haplotype is read completely and carries no amino-acid change outside
+  residues 288-362, the range Girgis et al. 2023 report.
+
 ## Unreleased: public container images (2026-12)
 
 - **The ten `ghcr.io/cyril-kuma/ampliresist-*` images are public**, so `-profile docker`
