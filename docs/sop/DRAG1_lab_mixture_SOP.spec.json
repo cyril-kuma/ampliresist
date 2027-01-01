@@ -441,7 +441,7 @@
   },
   {
    "title": "Barcoding and library preparation",
-   "intro": "This step attaches one native barcode to each purified PCR product and pools the barcodes of each flow cell at equal mass.",
+   "intro": "This step attaches one native barcode to each purified PCR product and pools the barcoded samples of each flow cell.",
    "content": [
     {
      "type": "materials",
@@ -474,8 +474,8 @@
      "type": "procedure",
      "steps": [
       "Give each purified PCR product the barcode of its sample from the barcode plan in Step 1.",
-      "Follow Steps 4 to 6 of the lab's Ligation sequencing gDNA-Native Barcoding SOP for end repair, barcode ligation, adapter ligation and the clean-ups. Start from the purified PCR product in place of gDNA, and skip that SOP's shearing and quality-control steps.",
-      "Quantify each barcoded library and pool equal mass of every barcode for one flow cell, the no-template control included."
+      "Follow Steps 4 to 6 of the lab's Ligation sequencing gDNA-Native Barcoding SOP for end repair, barcode ligation, adapter ligation and the clean-ups. Start from the purified PCR product in place of gDNA, and skip that SOP's shearing and quality-control steps. At the end of its Step 4, quantify each end-prepped product and take the same mass of each into barcode ligation; the no-template control takes the same volume as a field sample.",
+      "Pool the barcoded samples of one flow cell as that SOP's Step 5 states, with the no-template control included."
      ]
     }
    ]
@@ -544,8 +544,8 @@
      "steps": [
       "Run the pipeline on the full flow cells once, at its default --min_cov 50. Take each barcode's median depth from the stage 12 coverage table: the median of its amplicon medians.",
       "For each target depth d and each barcode b, set the subsampling fraction to d divided by the median depth of b. The no-template control on barcode 23 uses the same fraction as the field barcode with the median depth on its flow cell. Use one fixed seed for all subsamples and record it.",
-      "Subsample the demultiplexed reads of each barcode with seqtk sample, gzip the output, and write it to <run>/fastq_pass/barcodeNN/ in a folder per depth, as in the table. Write barcodes 01 to 23 only.",
-      "Write one run sheet and one sample sheet per flow cell and depth. In the run sheet, sequencing_dir points at the depth folder. The sample sheet has the 14 columns of the template in assets/samplesheet.template.csv, with ont_multiplex_group set to the run name.",
+      "Subsample the demultiplexed reads of each barcode with seqtk sample, gzip the output, and write it to <depth>/<run>/fastq_pass/barcodeNN/ in the fastq_pass layout, for example d50/DRAG1LM_A_d50/fastq_pass/barcode01/. Write barcodes 01 to 23 only.",
+      "Write one run sheet and one sample sheet per flow cell and depth. In the run sheet, sequencing_dir is the run folder, for example d50/DRAG1LM_A_d50; the run name is that folder's name and is also the ont_multiplex_group of the sample sheet. The sample sheet has the 14 columns of the template in assets/samplesheet.template.csv.",
       "Run each flow cell separately at each depth, with --min_cov 50 and --min_barcode_dir_size 1, as conf/test.config sets it for filtered reads: nextflow run . -profile docker --input runs_<series>_<depth>.csv --samplesheet samplesheet_<series>_<depth>.xlsx --min_cov 50 --min_barcode_dir_size 1 --outdir results_<series>_<depth> --cohort_name DRAG1LM_<series>_<depth>. Keep the default --mixed_min_frac 0.10.",
       "Use the Clair3 model that matches the basecaller, assets/references/clair3_models/r1041_e82_400bps_sup_v430. The weights are not in the repository; download them once as the README describes."
      ]
