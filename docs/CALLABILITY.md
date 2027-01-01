@@ -19,7 +19,7 @@ counted by stage 12b (`bin/_panel_calls.R`). A cell is:
 | `not callable` (NA) | depth below `--min_cov`, or the gene's amplicon below `--min_cov` in stage 12 |
 | `no majority allele` (NA) | neither REF nor ALT holds at least half of the reads |
 | `resistant` / `sensitive` | the majority allele, with polarity applied (dhps A437G: 3D7 carries the mutant) |
-| `mixed, ... majority` | as above, plus the mixed flag (`--mixed_rule`; see README, *Mixed calls*) |
+| `mixed, ... majority` | as above, plus the mixed flag (`--mixed_min_frac`; see README, *Mixed calls*) |
 | `run failed background check` (NA) | the cell's run failed the run-level check below (`--run_background_action mask`) |
 
 An NA is never filled in as wild type. Stage 14 counts a marker's denominator

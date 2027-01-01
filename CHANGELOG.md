@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: one mixed-call rule (2027-01)
+
+- **`--mixed_rule` is removed, with the strand-resolved rule and its per-strand
+  columns.** The 10% pooled rule (`--mixed_min_frac`, default 0.10) is the only
+  mixed-call rule, and its outputs are unchanged. The strand rule had failed the
+  2026-12-21 mixture validation and no DRAG1 lab-mixture series has been sequenced. Passing
+  `--mixed_rule` now warns as an unknown parameter and has no effect.
+
 ## Unreleased: public container images (2026-12)
 
 - **The ten `ghcr.io/cyril-kuma/ampliresist-*` images are public**, so `-profile docker`
