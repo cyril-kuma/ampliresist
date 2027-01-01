@@ -42,6 +42,8 @@ Exit status 0 only when every check passes.
 
 Usage:
   tests/drag1_public/check_results.py --outdir results_test
+  tests/drag1_public/check_results.py --outdir results_dbs87 --expected-dir tests/drag1_public/expected_dbs87 \\
+      --samples tests/drag1_public/samples_dbs87.csv
 Python 3.8+ standard library only.
 """
 import argparse
@@ -106,8 +108,6 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--outdir", required=True, help="the run's --outdir (results_test for -profile test)")
     ap.add_argument("--expected-dir", default=os.path.join(HERE, "expected"))
-    ap.add_argument("--paper", default=os.path.join(HERE, "expected", "paper_table2_navrongo_dbs.tsv"),
-                    help="Girgis et al. Table 2 zero counts (the whole-cohort answer in expected_dbs87/ shares it)")
     ap.add_argument("--samples", default=os.path.join(HERE, "samples.csv"))
     ap.add_argument("--min-cov", type=float, default=MSP1_MIN_COV,
                     help="the run's --min_cov (default 50, as in the test profile)")
@@ -119,10 +119,15 @@ def main():
     exp_panel = read_tsv(os.path.join(a.expected_dir, "expected_panel_calls.tsv"))
     exp_cov = read_tsv(os.path.join(a.expected_dir, "expected_coverage.tsv"))
     exp_k13 = read_tsv(os.path.join(a.expected_dir, "expected_k13_who.tsv"))
-    paper = read_tsv(a.paper)
+    paper = read_tsv(os.path.join(HERE, "expected", "paper_table2_navrongo_dbs.tsv"))
     samples = sorted({r["sample_id"] for r in exp_panel})
     # Table 2 is about Navrongo dried blood spots only; the venous mock sample is outside it.
-    dbs = {r["sample_id"] for r in read_csv(a.samples) if r["sample_type"] == "Dried blood spot"}
+    sheet = read_csv(a.samples)
+    unlisted = sorted(set(samples) - {r["sample_id"] for r in sheet})
+    if unlisted:
+        sys.exit("%d sample(s) of %s are not in %s (%s): pass the --samples list the expected answer was derived "
+                 "from, or the Table 2 checks would skip them" % (len(unlisted), a.expected_dir, a.samples, ", ".join(unlisted[:5])))
+    dbs = {r["sample_id"] for r in sheet if r["sample_type"] == "Dried blood spot"}
     zero_markers = {r["aa_mut_name"] for r in paper
                     if r["navrongo_dbs_mutant"] == "0" and r["aa_mut_name"] != "K13_WHO"}
     print("Checking %s against %d reads-only panel cells (%d samples) and %d paper zero-count markers + kelch13"

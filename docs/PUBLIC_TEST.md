@@ -244,11 +244,12 @@ folder, so keep the code, reads and outputs on real paths without spaces.
 ```bash
 tests/drag1_public/fetch_test_data.py --samples tests/drag1_public/samples_dbs87.csv --dest /data/dbs87
 nextflow run . -profile test,docker --input /data/dbs87/runs.csv --samplesheet /data/dbs87/samplesheet.xlsx --outdir /data/dbs87_results -work-dir /data/dbs87_work
-tests/drag1_public/check_results.py --outdir /data/dbs87_results --expected-dir tests/drag1_public/expected_dbs87
+tests/drag1_public/check_results.py --outdir /data/dbs87_results --expected-dir tests/drag1_public/expected_dbs87 \
+    --samples tests/drag1_public/samples_dbs87.csv
 ```
 
 The work directory needs about 35 GB. `expected_dbs87/` is the reads-only answer for
-the 87 samples (`derive_expected.py --samples tests/drag1_public/samples_dbs87.csv`);
+the 87 samples (`derive_expected.py --samples tests/drag1_public/samples_dbs87.csv --data-dir /data/dbs87 --outdir tests/drag1_public/expected_dbs87`);
 `make_cohort_samples.py` rebuilds the sample list from the paper's Supplementary Table 6.
 
 **de Cesare et al. 2024 (ama1).** `tests/decesare_public/fetch_decesare.py --dest <dir>`

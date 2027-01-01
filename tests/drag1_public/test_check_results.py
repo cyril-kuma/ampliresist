@@ -117,6 +117,18 @@ CASES = [
 ]
 
 
+def samples_mismatch_stops():
+    """An expected answer whose samples are not in --samples must stop the check, not skip Table 2 for them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        build(tmp)
+        p = subprocess.run([sys.executable, os.path.join(HERE, "check_results.py"), "--outdir", tmp,
+                            "--samples", os.path.join(HERE, "samples_dbs87.csv")],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    ok = p.returncode != 0 and "not in" in p.stdout and "PASS" not in p.stdout
+    print("%s  expected samples missing from --samples stop the check (exit %d)" % ("ok  " if ok else "FAIL", p.returncode))
+    return ok
+
+
 def main():
     bad = 0
     for name, kw, want_rc, want_failed in CASES:
@@ -128,7 +140,9 @@ def main():
         if not ok:
             bad += 1
             print(out)
-    print("\n%d/%d cases behave as expected" % (len(CASES) - bad, len(CASES)))
+    if not samples_mismatch_stops():
+        bad += 1
+    print("\n%d/%d cases behave as expected" % (len(CASES) + 1 - bad, len(CASES) + 1))
     sys.exit(1 if bad else 0)
 
 

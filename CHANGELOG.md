@@ -18,7 +18,8 @@
   Girgis et al. 2023 Supplementary Table 6 (flowcell group and barcode) and ENA; the
   four dried-blood-spot test rows are unchanged rows of it. Fetch it with
   `fetch_test_data.py --samples tests/drag1_public/samples_dbs87.csv`; the reads-only
-  answer is in `expected_dbs87/` (`check_results.py --expected-dir ... --paper ...`).
+  answer is in `expected_dbs87/` (`check_results.py --expected-dir tests/drag1_public/expected_dbs87 --samples tests/drag1_public/samples_dbs87.csv`;
+  it stops if an expected sample is missing from `--samples`, which would skip its Table 2 check).
   The run-level background check then has 22 eligible samples per flowcell.
 - **de Cesare et al. 2024 (PRJNA956048) for ama1.** `tests/decesare_public/` fetches the
   four clonal runs and the 3D7+Dd2 and 2-4 clone mock runs; `check_mixtures.py` counts
