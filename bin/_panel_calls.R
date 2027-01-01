@@ -20,7 +20,6 @@
 #   mixed     = minor_frac >= mixed_min_frac (NA when genotype is NA)
 #   resistant = genotype, flipped where the 3D7 reference carries the mutant
 #               allele (ref_is_mutant, e.g. dhps A437G)
-#
 # ============================================================================
 
 nr_read_base_counts <- function(dir) {
@@ -90,7 +89,7 @@ nr_panel_calls <- function(counts, markers, samples, min_depth, mixed_min_frac) 
                     G = counts$G + counts$g, T = counts$T + counts$t,
                     stringsAsFactors = FALSE)
   x <- merge(grid, cnt, by = c("run", "ont_barcode", "gene", "pos"), all.x = TRUE)
-  for (b in setdiff(names(cnt), c("run", "ont_barcode", "gene", "pos"))) x[[b]][is.na(x[[b]])] <- 0L
+  for (b in c("A", "C", "G", "T")) x[[b]][is.na(x[[b]])] <- 0L
 
   bases <- as.matrix(x[, c("A", "C", "G", "T")])
   x$depth     <- rowSums(bases)
@@ -108,12 +107,9 @@ nr_panel_calls <- function(counts, markers, samples, min_depth, mixed_min_frac) 
   x$resistant <- ifelse(x$ref_is_mutant, 1L - x$genotype, x$genotype)
   x$call <- ifelse(!callable, "not callable",
             ifelse(!majority, "no majority allele",
-            ifelse(is.na(x$mixed),
-                   ifelse(x$resistant == 1, "resistant, mixed not assessable",
-                                            "sensitive, mixed not assessable"),
             ifelse(x$mixed,
                    ifelse(x$resistant == 1, "mixed, resistant majority", "mixed, sensitive majority"),
-                   ifelse(x$resistant == 1, "resistant", "sensitive")))))
+                   ifelse(x$resistant == 1, "resistant", "sensitive"))))
 
   x$alt_frac   <- round(x$alt_frac, 4)
   x$minor_frac <- round(x$minor_frac, 4)

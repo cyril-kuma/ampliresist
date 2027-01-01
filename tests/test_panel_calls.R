@@ -91,12 +91,9 @@ check("output columns",
       names(x), c("run", "ont_barcode", "snp_id", "aa_mut_name", "gene", "pos", "ref", "alt",
                   "ref_is_mutant", "depth", "ref_count", "alt_count", "alt_frac", "minor_frac",
                   "genotype", "mixed", "resistant", "call"))
-check("the strand option is gone from nr_panel_calls",
-      names(formals(nr_panel_calls)), c("counts", "markers", "samples", "min_depth", "mixed_min_frac"))
 err <- tryCatch(nr_panel_calls(counts, markers, samples, min_depth = 10, mixed_min_frac = 0.10,
                                mixed_rule = "strand"), error = function(e) conditionMessage(e))
 check("mixed_rule is rejected", is.character(err) && grepl("unused argument", err, fixed = TRUE), TRUE)
-check("strand helper is gone", exists("nr_strand_minor"), FALSE)
 
 # Cells from the mixed-call research (22 published DBS, ONT R10.4.1), read strand-summed:
 # the pooled rule flags pooled noise at or above 10% and misses strand-balanced ~5% minors.

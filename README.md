@@ -190,9 +190,8 @@ mixed-call rule.
 **Evidence limits.** On the 22 published DBS (ONT R10.4.1) the 10% pooled line is
 only 1.1-1.3x the recurrent reverse-strand context noise at dhfr C59R, dhps S436A and
 dhps S436F, so it can flag a noisy cell (S436A, 10.3%) and it misses
-strand-balanced ~5% minors (dhps A437G 5.2%, dhfr S108N 5.8%). No lab-mixture series
-with known minor-allele fractions has been sequenced, so the rule's sensitivity is
-unmeasured. A strand-resolved alternative was tried and removed (see the changelog).
+strand-balanced ~5% minors (dhps A437G 5.2%, dhfr S108N 5.8%). No DRAG1 lab-mixture series
+has been sequenced, so the rule's sensitivity has not been measured on DRAG1 lab mixtures. A strand-resolved alternative was tried and removed (see the changelog).
 The rule does not detect run-level contamination (a shared allele moves the majority
 call itself; the [run-level background check](#run-level-background-check) does),
 it does not cover kelch13 or csp (outside the read-count panel), and replicate PCRs,
