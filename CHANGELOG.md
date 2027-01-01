@@ -16,6 +16,8 @@
   loses `nc_carries_shared` and `nc_reaches_min_depth`. `nc_depth`, the per-base NC
   reads and `nc_max_depth` are kept. A run with no NC still reads `no negative
   control in this run`, with the new columns NA.
+- `*_run_background_check.csv` also keeps the rows where the NC is over its cutoff, so a run
+  failed by its NC alone still lists its failing positions there.
 
 ## Unreleased: one mixed-call rule (2027-01)
 
