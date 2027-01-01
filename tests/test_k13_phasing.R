@@ -61,8 +61,16 @@ check("the P553L reads are WT, not a haplotype (P553L masked as background)", !a
 check("reads uncallable at a phased codon are unphased, not WT", b1$unphased_reads[1] == 10 && b1$phased_reads[1] == 164, b1[1, ])
 check("clean barcodes: none_detected", all(h$haplotype[h$ont_barcode == "barcode03"] == "none_detected"))
 
-# Below the depth threshold: 5 callable reads carry nothing reportable
-check("the NC at 5 reads is below depth, nothing above threshold", !any(s$above_threshold[s$ont_barcode == "barcode07"]))
+# Below the depth threshold: 40 callable reads, 20 carrying C580Y (50%) clears the read and
+# fraction thresholds, so only the depth rule can keep it out
+support_d <- rbind(support[support$ont_barcode != "barcode06", ],
+                   sup_rows("R1", "barcode06", 40, list(C580Y = 20)))
+od <- nr_k13_phasing(support_d, codons, samples)
+check("40 callable reads with 50% C580Y are below min_depth 50: not above threshold",
+      !any(od$support$above_threshold[od$support$ont_barcode == "barcode06" & od$support$aa_change == "C580Y"]))
+od2 <- nr_k13_phasing(support_d, codons, samples, min_depth = 30)
+check("the same barcode is above threshold at min_depth 30 (the depth rule is what excluded it)",
+      any(od2$support$above_threshold[od2$support$ont_barcode == "barcode06" & od2$support$aa_change == "C580Y"]))
 
 # Negative control carrying C580Y: the marker is excluded in the run
 support2 <- rbind(support[support$ont_barcode != "barcode07", ],

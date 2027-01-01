@@ -15,8 +15,8 @@ then pass or fail against the nominal answer. minimap2 and samtools come from PA
 or from the pipeline's container image through docker.
 
 Expected, per sample:
-  * clonal controls: the clone's marker is on >= 0.95 of callable reads (CamWT: none
-    of the 23 markers is above 0.05);
+  * clonal controls: the clone's marker is on >= 0.95 of callable reads (CamWT: no marker is
+    reported, i.e. none is phased; the largest marker share is printed as observed);
   * mixtures: the share of callable codon-580 reads carrying Y is within
     min(--tolerance, nominal/2) of the nominal fraction, on each flowcell; the 0.1 mixture
     is printed and written but not required (its minority clone is at the panel's own 10%
@@ -143,7 +143,7 @@ def main():
         hs = [h for h in haps if h["sample_id"] == m["sample_id"]]
         problems = []
         if marker is None:
-            observed = max(frac(k) for k in by if by[k]["phased_marker"] == "TRUE" or frac(k) > 0.05)
+            observed = max((frac(k) for k in by), default=0.0)
             problems += ["%s above threshold" % k for k in by if by[k]["phased_marker"] == "TRUE"]
         else:
             observed = frac(marker)

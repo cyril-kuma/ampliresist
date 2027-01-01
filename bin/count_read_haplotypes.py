@@ -8,9 +8,10 @@ combinations, each supported by enough reads, is a lower bound on the clones pre
 (clones that carry the same alleles at all the sites cannot be told apart).
 
 Library (imported by tests/coi_public/validate_read_haplotypes.py):
-  read_alleles(records, sites)      {read index: {pos: base}} for reads aligned over every
-                                    site with an aligned base (a deletion or an insertion
-                                    between sites leaves the read out)
+  read_alleles(records, sites)      one string of bases (one per site) for each read that has
+                                    an aligned A, C, G or T at every site; a read that ends
+                                    before a site, or has a deletion at one, is left out.
+                                    Insertions between sites are ignored.
   count_haplotypes(alleles, ...)    (n_phased, {haplotype: reads}, n_distinct_supported)
 
 A haplotype counts when it holds >= min_reads reads and >= min_frac of the phased reads,
@@ -25,8 +26,8 @@ CIGAR_RE = re.compile(r"(\d+)([MIDNSHP=X])")
 
 
 def sam_records(path):
-    """(reference, flag, 0-based start, cigar, sequence) for each primary alignment of a
-    SAM (plain or .gz)."""
+    """(reference, 0-based start, cigar, sequence) for each primary alignment of a SAM
+    (plain or .gz); secondary, supplementary and unmapped records are skipped."""
     opener = gzip.open if path.endswith(".gz") else open
     with opener(path, "rt") as fh:
         for line in fh:
@@ -61,7 +62,7 @@ def bases_at(start0, cigar, seq, sites):
 
 
 def read_alleles(records, sites):
-    """Per read that has an ACGT base at every site: the tuple of those bases."""
+    """For each read with an A, C, G or T at every site: the string of those bases."""
     sites = sorted(sites)
     haps = []
     for start0, cigar, seq in records:

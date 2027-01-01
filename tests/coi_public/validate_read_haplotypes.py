@@ -16,8 +16,13 @@ of the mock's own clones differ. Every read that spans all of a gene's sites giv
 haplotype; haplotypes with >= --min-reads reads and >= --min-frac of the phased reads count,
 and the estimate is the largest count over genes (bin/count_read_haplotypes.py).
 
-Required (exit status): with known sites, clonal runs give 1 and the 2-, 3-, 4-clone mocks
-give 2, 3, 4. The blind mode and the fraction series are reported, never pass/fail.
+Required (exit status), known-sites mode: clonal runs give 1 and the 2-, 3-, 4-clone mocks
+give 2, 3, 4. Known sites are taken from the clonal runs of the clones a mock is known to
+contain, which a pipeline run can never do, so a pass here is an UPPER BOUND: it shows the reads
+separate clones that are already known, and cannot justify wiring the count into the pipeline.
+Only `--blind` (sites chosen from the sample's own reads) is a mode a pipeline run could use,
+so the blind result is the one that gates wiring. Blind mode and the fraction series are
+reported, never pass/fail.
 
 Usage: tests/coi_public/validate_read_haplotypes.py --data DIR [--blind] [--threads N]
 Python 3.8+ standard library; minimap2 on PATH or Docker.
