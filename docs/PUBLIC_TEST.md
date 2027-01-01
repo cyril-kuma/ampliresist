@@ -241,7 +241,10 @@ already built locally):
 - The fetch script: all four samples from ENA (MD5 plus counts), one sample from
   NCBI (counts), and the Clair3 model (SHA-256).
 - The full `nextflow run . -profile test,docker`: exit 0, and `check_results.py`
-  passes all 8 checks.
+  passes all 7 checks (the csp check was added later).
+- 2027-01: stage 13 (`02_genotype_calls.R`) re-run alone on that run's archived
+  inputs with the csp haplotype code: the four csp tables were written and
+  `check_results.py` passed all 8 checks.
 - Steps 4–6 exactly as written, in a fresh clone of the branch: everything
   verified, the run exited 0, `check_results.py` passed, and `git status` stayed
   clean (the fetched data, `results_test/` and `work/` are all git-ignored).
@@ -260,6 +263,8 @@ Done on 2026-12-25 on the same Mac:
 
 Not run:
 
+- A full test-profile run with the csp amino-acid tables (only stage 13 was re-run
+  on the archived inputs).
 - Any Docker setting smaller than 6 CPUs / 11.6 GB (for example 4 CPUs / 8 GB).
 - Any of this on Linux, so the `BUILDER=default PLATFORM=linux/amd64` image build
   is untested there.

@@ -1300,8 +1300,12 @@ csp_haps <- nr_csp_haplotypes(csp_codons, csp_ok)
 csp_haps$run_background <- run_bg_of(csp_haps$sample_id)
 csp_changes <- nr_csp_changes(csp_codons)
 csp_changes$run_background <- run_bg_of(csp_changes$sample_id)
-csp_hap_freq <- nr_csp_haplotype_frequencies(csp_haps)
-csp_residue_freq <- nr_csp_residue_frequencies(csp_codons, csp_haps)
+# Frequencies leave out controls and, under "mask", runs that failed the background
+# check, as stage 14 does; the sample-row and changes tables keep every sample, labelled.
+csp_haps_freq <- csp_haps[!nr_is_control(csp_haps$sample_id) &
+                            !(run_bg_action == "mask" & csp_haps$run_background %in% "FAIL"), ]
+csp_hap_freq <- nr_csp_haplotype_frequencies(csp_haps_freq)
+csp_residue_freq <- nr_csp_residue_frequencies(csp_codons, csp_haps_freq)
 message("[stage2] csp C-terminal haplotypes: ", sum(csp_haps$status == "called"), " of ", nrow(csp_haps),
         " samples read completely over codons ", NR_CSP_CTD_FIRST, "-", NR_CSP_CTD_LAST,
         "; ", sum(!csp_changes$in_published_range & !(csp_changes$change %in% "synonymous")),

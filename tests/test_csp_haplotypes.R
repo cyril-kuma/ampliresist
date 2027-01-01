@@ -61,8 +61,9 @@ cc <- nr_csp_codon_calls(counts, samples, cds, gc, min_depth = 50, mixed_min_fra
 hp <- nr_csp_haplotypes(cc, csp_ok = c(S5 = FALSE))
 get <- function(id) hp[hp$sample_id == id, ]
 
-aa1 <- paste0(nr_translate_codon(codon_at(299), gc), 299, nr_translate_codon(paste0(n1$base, substring(codon_at(299), 2)), gc))
-aa2 <- paste0(nr_translate_codon(codon_at(327), gc), 327, nr_translate_codon(paste0(n2$base, substring(codon_at(327), 2)), gc))
+# literals, so a wrong translation cannot pass on both sides (3D7 GCC -> ACC, CTT -> ATT)
+aa1 <- "A299T"
+aa2 <- "L327I"
 check("one row per sample x codon of the window", nrow(cc), 7L * 110L)
 check("3D7 reads give the 3D7 haplotype", get("S1")$haplotype, "3D7")
 check("two amino-acid changes are listed in residue order", get("S2")$haplotype, paste(aa1, aa2, sep = "+"))
@@ -70,7 +71,8 @@ check("a synonymous change is not part of the haplotype", get("S3")$haplotype, "
 check("... and is counted apart", get("S3")$n_synonymous, 1L)
 check("a codon with no reads makes the haplotype NA, never 3D7", get("S4")$haplotype, NA_character_)
 check("... with status incomplete and the count of uncalled codons", c(get("S4")$status, get("S4")$codons_uncalled), c("incomplete", "1"))
-check("an amplicon below the coverage threshold gives no haplotype", get("S5")$status, "amplicon below coverage threshold")
+check("an amplicon below the coverage threshold gives no haplotype",
+      list(get("S5")$status, get("S5")$haplotype), list("amplicon below coverage threshold", NA_character_))
 check("a 60/40 mixed codon is called by its majority (3D7) and flagged",
       c(get("S6")$haplotype, get("S6")$mixed_codons), c("3D7", "299"))
 check("a sample with no reads is incomplete", get("S7")$status, "incomplete")
