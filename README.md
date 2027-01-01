@@ -176,6 +176,24 @@ The resistance analysis needs the **full amplicon panel** (crt, dhfr, dhps, mdr1
 k13, csp, msp1). A cut-down `--reference_manifest` is fine for variant calling
 only (`--drug_resistance false`).
 
+### Sample sheet columns
+
+The workbook has one tab, named by `--multiplex_sheet` (default `samplesheet`), with
+one row per `(ont_multiplex_group, ont_barcode)`. Its 14 columns, in the order of
+`assets/samplesheet.template.csv`, are the lab's 13-column sheet used with nano-rave's
+analysis scripts, plus `sample_material`. The pipeline reads only the columns below:
+
+| Column | Use |
+|---|---|
+| `ont_multiplex_group`, `ont_barcode`, `sample_id` | required. `ont_multiplex_group` joins to `run_name` in `--input`; `ont_barcode` joins to the reads, and every barcode with reads needs a row; `sample_id` names the sample. |
+| `ont_seq_date`, `collection_site` | must exist as columns; may be blank. They only label tables. |
+| `patient_id`, `notes` | optional; filled blank when absent. |
+| `sample_material` | not read; kept for the record. Girgis et al. 2023 ran msp1 only on venous blood, so zero msp1 coverage is expected for a dried blood spot and a failure for venous blood. |
+| `Sequencing_type`, `Assay`, `collection_region`, `ont_flowcell_no`, `status`, `project` | not read; ignored. |
+
+Controls are matched by `sample_id`. The negative control is `NC`, one per flowcell.
+Positive controls use an id listed in `assets/resources/control_ids.txt`.
+
 ## Mixed calls
 
 The **majority call** (ALT reads / A+C+G+T at least 0.5 means non-reference) never

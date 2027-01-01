@@ -21,6 +21,15 @@
   C-terminal haplotype is read completely and carries no amino-acid change outside
   residues 288-362, the range Girgis et al. 2023 report.
 
+## Unreleased: 14-column sample sheet (2027-01)
+
+- **The documented sample sheet has 14 columns**: the lab's 13-column layout used with
+  nano-rave's analysis scripts, plus `sample_material`. The template
+  (`assets/samplesheet.template.csv`) and the public test's sheet writer follow it.
+  The README's *Sample sheet columns* lists which columns the pipeline reads. No
+  pipeline code changed.
+
+
 ## Unreleased: public container images (2026-12)
 
 - **The ten `ghcr.io/cyril-kuma/ampliresist-*` images are public**, so `-profile docker`
