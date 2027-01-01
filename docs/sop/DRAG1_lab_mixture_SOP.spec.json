@@ -544,9 +544,9 @@
      "steps": [
       "Run the pipeline on the full flow cells once, at its default --min_cov 50. Take each barcode's median depth from the stage 12 coverage table: the median of its amplicon medians.",
       "For each target depth d and each barcode b, set the subsampling fraction to d divided by the median depth of b. The no-template control on barcode 23 uses the same fraction as the field barcode with the median depth on its flow cell. Use one fixed seed for all subsamples and record it.",
-      "Subsample the demultiplexed reads of each barcode with seqtk sample and gzip the output. Write each barcode into its depth folder, under fastq_pass, in a folder named barcode01 to barcode23. Write barcodes 01 to 23 only.",
+      "Subsample the demultiplexed reads of each barcode with seqtk sample and gzip the output. Write each barcode into its run folder, for example d50/DRAG1LM_A_d50, under fastq_pass, in a folder named barcode01 to barcode23. Write barcodes 01 to 23 only.",
       "Write one run sheet and one sample sheet per flow cell and depth. In the run sheet, sequencing_dir is the run folder, for example d50/DRAG1LM_A_d50; the run name is that folder's name and is also the ont_multiplex_group of the sample sheet. The sample sheet has the 14 columns of the template in assets/samplesheet.template.csv.",
-      "Run each flow cell separately at each depth with the options in the table below, keeping the default mixed-call setting.",
+      "Run each flow cell separately at each depth with nextflow run . -profile docker and the options in the table below, keeping the default mixed-call setting.",
       "Use the Clair3 model that matches the basecaller, r1041_e82_400bps_sup_v430, from the clair3_models folder. The weights are not in the repository; download them once as the README describes."
      ]
     },
@@ -585,7 +585,7 @@
       ],
       [
        "--clair3_model",
-       "r1041_e82_400bps_sup_v430"
+       "assets/references/clair3_models/r1041_e82_400bps_sup_v430"
       ],
       [
        "--outdir",
