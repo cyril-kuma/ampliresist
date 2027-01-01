@@ -11,7 +11,7 @@ phasing script on real nanopore reads of known composition, not the DRAG1 assay.
 Steps: fetch each run's FASTQ from ENA (MD5 checked), align to the pipeline's kelch13
 CDS with `minimap2 -ax map-ont --MD`, sort with samtools, read the marker codons with
 bin/phase_k13_markers.py, apply stage 13's kelch13 rules with run_level.R (needs Rscript),
-then pass or fail against the nominal answer. minimap2 and samtools come from PATH,
+then pass or fail against each clone's known marker. minimap2 and samtools come from PATH,
 or from the pipeline's container image through docker.
 
 Expected, per sample (required):
@@ -74,6 +74,22 @@ def align(work, run, bam):
                         IMAGE, "-c", line], check=True)
 
 
+def series_failures(results):
+    """The mixture series' own checks: flowcells agree within 0.05 and the share rises with nominal."""
+    series, problems = {}, []
+    for r in results:
+        if r["sample"] in MIXTURES:
+            series.setdefault(r["nominal"], {})[r["flowcell"]] = float(r["observed"])
+    for nom, byflow in sorted(series.items()):
+        if len(byflow) == 2 and abs(list(byflow.values())[0] - list(byflow.values())[1]) > 0.05:
+            problems.append("FAIL replicate: nominal %.2f flowcells differ %s" % (nom, byflow))
+    for flow in sorted({f for v in series.values() for f in v}):
+        shares = [series[n][flow] for n in sorted(series) if flow in series[n]]
+        if shares != sorted(shares):
+            problems.append("FAIL not increasing with nominal on %s: %s" % (flow, shares))
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workdir", required=True)
@@ -134,7 +150,7 @@ def main():
     sup = list(csv.DictReader(open(os.path.join(out, "k13_support.csv"))))
     haps = list(csv.DictReader(open(os.path.join(out, "k13_haplotypes.csv"))))
 
-    # 3. judge each sample against the nominal answer
+    # 3. judge each sample against the marker its clone carries
     results, failures = [], 0
     for m in meta:
         title = m["title"]
@@ -155,8 +171,6 @@ def main():
                          if k != marker and by[k]["phased_marker"] == "TRUE"]
         problems += ["cis %s" % h["haplotype"] for h in hs if h["cis_combination"] == "TRUE"]
         background = sorted({k for k in by if by[k]["run_background_marker"] == "TRUE"})
-        # The 0.10 mixture is reported as measured, not required: its minority clone sits at or
-        # below the 0.10 floor that the panel applies to mixed calls.
         failures += bool(problems)
         results.append({"sample": title, "flowcell": m["run"], "run": m["accession"], "marker": marker or "none",
                         "nominal": nominal, "observed": "%.3f" % observed,
@@ -168,24 +182,16 @@ def main():
                         "verdict": "FAIL: " + "; ".join(problems) if problems else "PASS"})
         print(m["accession"], title, m["run"], results[-1]["observed"], "background=" + results[-1]["run_background_markers"], results[-1]["verdict"], flush=True)
 
-    series = {}
-    for r in results:
-        if r["sample"] in MIXTURES:
-            series.setdefault(r["nominal"], {})[r["flowcell"]] = float(r["observed"])
-    for nom, byflow in sorted(series.items()):
-        if len(byflow) == 2 and abs(list(byflow.values())[0] - list(byflow.values())[1]) > 0.05:
-            print("FAIL replicate: nominal %.2f flowcells differ %s" % (nom, byflow)); failures += 1
-    for flow in {f for v in series.values() for f in v}:
-        shares = [series[n][flow] for n in sorted(series) if flow in series[n]]
-        if shares != sorted(shares):
-            print("FAIL not increasing with nominal on %s: %s" % (flow, shares)); failures += 1
+    series_problems = series_failures(results)
+    for p in series_problems:
+        print(p)
 
     with open(os.path.join(out, "mixture_check.tsv"), "w") as fh:
         w = csv.DictWriter(fh, fieldnames=list(results[0]), delimiter="\t", lineterminator="\n")
         w.writeheader()
         w.writerows(results)
-    print("%d of %d samples failed" % (failures, len(results)))
-    return 1 if failures else 0
+    print("%d of %d samples failed; %d series checks failed" % (failures, len(results), len(series_problems)))
+    return 1 if failures or series_problems else 0
 
 
 if __name__ == "__main__":
