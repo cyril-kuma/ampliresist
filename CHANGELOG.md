@@ -13,6 +13,8 @@
 
 ## Unreleased: the negative control is judged against the run's own depth (2027-01)
 
+- **A lab SOP for the DRAG1 lab-mixture series.** `docs/sop/DRAG1_lab_mixture_SOP.docx` sets out the mixture set-up, the DRAG1 PCR, barcoding, sequencing, the depth series by subsampling, and the readout bars for testing the 10% mixed-call rule on 3D7 and Dd2 mixtures. It changes no pipeline code or output.
+
 - **Stage 13 fails a run whose negative control is over a relative cutoff.** At each
   assessed position the NC's depth (the run's NCs summed) is compared with the
   median depth of the eligible field samples. An NC at >= 5% of it and with >= 10
