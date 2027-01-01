@@ -274,7 +274,7 @@ Done on 2026-12-25 on the same Mac:
 
 Done on 2027-01-01 on the same Mac: the five-sample run (four dried blood spots plus
 the venous msp1 mock) with `-profile test,docker`, exit 0, and `check_results.py`
-passing all 8 checks. The checkout was copied to a folder whose path has no spaces,
+passing all 9 checks. The checkout was copied to a folder whose path has no spaces,
 because Nextflow's task PATH breaks on a path with a space.
 
 Not run:
