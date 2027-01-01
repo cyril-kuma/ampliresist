@@ -140,19 +140,24 @@ check("NC at 10%: over the cutoff",              r10$runs$nc_over_cutoff, TRUE)
 check("... fails a run with no flagged position", r10$runs$status, "FAIL")
 check("... reason names gene:pos and the percentage",
       grepl("negative control over the cutoff.*mdr1:256 \\(10\\.0%, 100 reads\\)", r10$runs$reasons), TRUE)
-# 9 reads of a run whose depth is so low that they are 20%: under the 10-read floor
+check("... the position is a row of the check table even with no field barcode carrying it",
+      any(r10$positions$gene == "mdr1" & r10$positions$pos == 256 & r10$positions$nc_over), TRUE)
+check("... the reason gives the count and the highest position",
+      grepl("at 1 position, highest mdr1:256 \\(10\\.0%, 100 reads\\)", r10$runs$reasons), TRUE)
+# NC over at several positions: one short reason, every position in the table
+rm <- nr_run_background(rbind(cl, nc(100, 0.7), cell("R1", "barcode23", "mdr1", 551, "T", "A", depth_f = 120, depth_r = 120)), s_ctrl, win)
+check("NC over at two positions: reason counts them and names the highest",
+      grepl("at 2 positions, highest mdr1:551 \\(24\\.0%, 240 reads\\)", rm$runs$reasons), TRUE)
+check("... and the reason stays one short entry", nchar(rm$runs$reasons) < 250, TRUE)
+check("... both positions are rows", sum(rm$positions$nc_over %in% TRUE), 2L)
+# 9 reads of a run whose depth is so low that they are 18%: under the 10-read floor
 thin_run <- do.call(rbind, lapply(bcs[1:22], function(b) cell("R1", b, "mdr1", 256, "A", "T",
                                                                depth_f = 25, depth_r = 25, f_fwd = 0)))
 r9 <- nr_run_background(rbind(thin_run, cell("R1", "barcode23", "mdr1", 256, "A", "T", depth_f = 5, depth_r = 4)),
                         s_ctrl[s_ctrl$sample_id != "PC", ], win)
-check("NC with 9 reads at 20% of the field median: under the floor", r9$runs$nc_over_cutoff, FALSE)
+check("NC with 9 reads at 18% of the field median: under the floor", r9$runs$nc_over_cutoff, FALSE)
 check("... fraction is 18%",                     r9$runs$nc_max_frac_of_field, 0.18)
 check("... run passes",                          r9$runs$status, "PASS")
-# report mode: named, status unchanged
-rr <- nr_run_background(rbind(cl, nc(100, 0.7)), s_ctrl, win, nc_over = "report")
-check("nc_over report: status unchanged",        rr$runs$status, "PASS")
-check("... NC still named",                      grepl("negative control over the cutoff", rr$runs$reasons), TRUE)
-check("... and flagged",                         rr$runs$nc_over_cutoff, TRUE)
 # no assessed position: nc_over_cutoff is NA
 rna <- nr_run_background(rbind(clean_run("R1", n = 4), nc(100, 0.7)), rbind(field("R1", 4), s_ctrl[23, ]), win)
 check("no assessed position: nc_over_cutoff NA", rna$runs$nc_over_cutoff, NA)

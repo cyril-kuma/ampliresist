@@ -56,7 +56,7 @@ flowcells.
 | assessed position | at least **5** eligible field barcodes |
 | carries the pattern | **both** of the position's two most common bases (summed over the eligible barcodes) hold **≥ 5% of the reads on the forward strand and on the reverse strand** |
 | flagged position | **≥ 80%** of the eligible field barcodes carry it |
-| run status | `FAIL` if any position is flagged; `NOT_ASSESSABLE` if no position could be assessed; `PASS` otherwise |
+| run status | `FAIL` if any position is flagged or the negative control is over its cutoff at any assessed position; `NOT_ASSESSABLE` if no position could be assessed; `PASS` otherwise |
 
 Why each part is there:
 - **Both strands.** ONT sequencing noise in some sequence contexts sits almost all on one strand. On published DRAG1 data, dhfr C59R carries about 1% of the other base on forward reads and about 14% on reverse reads in every sample. Shared DNA shows on both strands.
@@ -77,7 +77,8 @@ Controls are never field barcodes: they don't count towards the share.
   - The cutoff scales with depth because labs expect a few reads in a negative control. Published NCs hold 5-62 reads, 0.7-3% of a positive sample's depth (Early 2019; Holzschuh 2024; de Cesare 2024), and no published pipeline fails a run on them; Girgis 2023 analysed no NC. A fixed read count is either crossed by a deep run's ordinary cross-talk or misses contamination in a shallow one.
   - The NC's reads of each of the two bases at every reported position are kept as evidence.
   - A run with no NC is reported as such (`no negative control in this run`). That alone does not fail a run, and `nc_over_cutoff` is NA. It is also NA when no position could be assessed.
-  - The 5%, the 10 reads and failing the run are fixed choices with no parameter. The function's `nc_over = "report"` names the NC and leaves the status unchanged.
+  - The 5%, the 10 reads and failing the run are fixed choices with no parameter.
+  - The reason gives the number of positions over the cutoff and the highest one (`gene:pos`, percentage, reads). Every such position is a row of `*_run_background_check.csv`.
 - **Positive control (evidence only).**
   - Its fraction of each base at the reported positions is given.
   - A clean positive control at a flagged position says the chemistry works there, so the shared allele is in the sample libraries.
@@ -107,7 +108,7 @@ cells for a failing run are NA, under `report` they are the calls, so read it wi
   - `n_field`, `n_positions_assessed`, `n_flagged`, `flagged_positions` and `max_share`, the highest share at any position (how close a passing run came);
   - negative-control columns: `n_negative_controls`, `nc_max_depth`, `nc_max_frac_of_field` (highest fraction at any assessed position) and `nc_over_cutoff`;
   - `n_positive_controls`, and the `action` taken.
-- **`*_run_background_check.csv`**: one row per assessed position where at least one barcode carries the pattern. Columns:
+- **`*_run_background_check.csv`**: one row per assessed position where at least one barcode carries the pattern or the negative control is over its cutoff. Columns:
   - the two bases;
   - `n_eligible`, `n_carrying`, `share`, `median_minor_frac` and `flagged`;
   - the negative-control depth (`nc_depth`), its reads of each base, `nc_frac_of_field` and `nc_over`;

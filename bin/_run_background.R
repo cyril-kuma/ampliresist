@@ -26,7 +26,8 @@
 #            whichever base is the majority; requiring both strands keeps
 #            strand-specific sequencing noise out.
 #   flagged  share of eligible field barcodes that carry it >= share.
-#   run      FAIL when any position is flagged; NOT_ASSESSABLE when no position
+#   run      FAIL when any position is flagged or the negative control is over its
+#            cutoff at any position; NOT_ASSESSABLE when no position
 #            could be assessed (never a silent pass); PASS otherwise.
 #   negative control  judged against the run's own depth. At each assessed position
 #            the NC's depth (the run's NCs summed) is divided by the median depth of
@@ -34,9 +35,9 @@
 #            fraction is >= nc_frac (0.05) and it has >= nc_min_reads (10) reads: a
 #            few reads are expected in a real NC (published NCs hold 5-62 reads,
 #            0.7-3% of a positive sample), so the cutoff scales with the run's depth.
-#            nc_over "fail" (default): any position over the cutoff fails the run,
-#            also with no flagged position, and the reason names gene:pos and the
-#            percentage. "report": the NC is named in the reasons, status unchanged.
+#            Any position over the cutoff fails the run, also with no flagged
+#            position; the reason gives the count and the highest position (gene:pos,
+#            percentage, reads), and every such position is a row of the check table.
 #            Its reads of each of the two bases at every reported position are
 #            evidence. Refs: Girgis 2023, Early 2019, Holzschuh 2024, de Cesare 2024.
 #   positive control  evidence only: its fraction of the two bases at each flagged
@@ -68,8 +69,7 @@ nr_amplicon_windows <- function(path) {
 
 nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 0.05,
                               share = 0.80, min_strand = 20, min_barcodes = 5,
-                              nc_min_reads = 10, nc_frac = 0.05, nc_over = "fail", genes = NR_RUN_BG_GENES) {
-  if (!nc_over %in% c("fail", "report")) stop("nc_over must be 'fail' or 'report', got '", nc_over, "'")
+                              nc_min_reads = 10, nc_frac = 0.05, genes = NR_RUN_BG_GENES) {
   stopifnot(all(c("run", "ont_barcode", "sample_id", "role") %in% names(samples)),
             all(c("gene", "amplicon_start", "amplicon_end") %in% names(windows)))
   fwd <- c("A", "C", "G", "T"); rev <- c("a", "c", "g", "t")
@@ -155,12 +155,11 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
     nc_max_frac <- if (n_nc > 0 && nrow(p) > 0) max(p$nc_frac_of_field) else NA_real_
     if (isTRUE(nc_over_any)) {
       ov <- p[p$nc_over, ]
-      reasons <- c(reasons, sprintf("negative control over the cutoff (>= %.0f%% of the field median depth and >= %d reads) at %s%s",
-                                    100 * nc_frac, nc_min_reads,
-                                    paste0(ov$gene, ":", ov$pos, " (", sprintf("%.1f%%", 100 * ov$nc_frac_of_field), ", ",
-                                           ov$nc_depth, " reads)", collapse = ", "),
-                                    if (nc_over == "fail") "" else "; status unchanged (nc_over = report)"))
-      if (nc_over == "fail" && status != "FAIL") status <- "FAIL"
+      top <- ov[which.max(ov$nc_frac_of_field), ]
+      reasons <- c(reasons, sprintf("negative control over the cutoff (>= %.0f%% of the field median depth and >= %d reads) at %d position%s, highest %s:%d (%.1f%%, %d reads)",
+                                    100 * nc_frac, nc_min_reads, nrow(ov), if (nrow(ov) == 1) "" else "s",
+                                    top$gene, top$pos, 100 * top$nc_frac_of_field, top$nc_depth))
+      status <- "FAIL"
     }
     if (n_nc == 0) reasons <- c(reasons, "no negative control in this run")
     run_rows[[r]] <- data.frame(
@@ -174,7 +173,7 @@ nr_run_background <- function(counts, samples, windows, min_depth = 50, floor = 
       n_positive_controls = n_pc,
       reasons = paste(reasons, collapse = "; "),
       stringsAsFactors = FALSE)
-    pos_rows[[r]] <- p[p$n_carrying > 0, ]
+    pos_rows[[r]] <- p[p$n_carrying > 0 | p$nc_over %in% TRUE, ]
   }
   runs <- do.call(rbind, run_rows); rownames(runs) <- NULL
   positions <- if (length(pos_rows)) do.call(rbind, pos_rows) else empty_pos
