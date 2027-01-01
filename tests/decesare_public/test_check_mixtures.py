@@ -12,17 +12,8 @@ def sam(flag, pos, cigar, seq):
     return "r\t%d\tref\t%d\t60\t%s\t*\t0\t0\t%s\t*\n" % (flag, pos, cigar, seq)
 
 
-def counts_for(fractions, n=200):
-    """Reads over positions 1-4: position p holds base `alt` in fraction fractions[p] of n reads."""
-    c = {}
-    for p, (ref, alt, f) in enumerate(fractions, start=1):
-        k = round(n * f)
-        c[p] = {ref: n - k, alt: k} if k else {ref: n}
-    return c
-
-
-# Four positions; each clone has one private base (pos 1 -> A, pos 2 -> C, pos 3 -> G, pos 4 -> T), two clones
-# share the rest, so each position identifies exactly one clone. Three copies of each so the median has 3 positions.
+# Ten positions, three clones. Each clone has exactly three positions where its base differs from both
+# others (X: 1, 5, 6; Y: 2, 7, 9; Z: 3, 8, 10), the three the estimate needs; position 4 is the same in all.
 ALLELES = {
     "X": {1: "A", 2: "T", 3: "T", 4: "T", 5: "A", 6: "A", 7: "T", 8: "T", 9: "T", 10: "T"},
     "Y": {1: "T", 2: "C", 3: "T", 4: "T", 5: "T", 6: "T", 7: "C", 8: "T", 9: "C", 10: "T"},
