@@ -85,6 +85,13 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("pileup_base_counts.sh", sh)
         self.assertIn("/out/DBS_A_barcode01_dhps.base_counts.tsv", sh)
 
+    def test_synthetic_sheet_row_lines_up_with_the_pipeline_columns(self):
+        row = msf.sheet_row("MIX_DBS_A", "barcode03", "MIX_DBS_A_barcode03", "DBS_A", "note")
+        self.assertEqual(len(row), len(msf.ft.SHEET_COLUMNS))
+        r = dict(zip(msf.ft.SHEET_COLUMNS, row))
+        self.assertEqual((r["ont_multiplex_group"], r["ont_barcode"], r["sample_id"]),
+                         ("MIX_DBS_A", "barcode03", "MIX_DBS_A_barcode03"))
+
     def test_synthetic_plan_uses_distinct_pairs_and_every_share(self):
         p = msf.plan({"barcode%02d" % i for i in range(1, 9)}, "DBS_A", 24, [8000, 16000], 1)
         self.assertEqual(len(p), 24)

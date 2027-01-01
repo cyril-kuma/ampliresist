@@ -61,6 +61,14 @@ def plan(donors, flowcell, n, totals, seed):
     return out
 
 
+def sheet_row(run, barcode, sample, flowcell, note):
+    """One sample-sheet row in the pipeline's layout, built by column name from ft.SHEET_COLUMNS."""
+    values = {"Sequencing_type": "Admixture_synthetic", "Assay": "DRAG1", "sample_id": sample,
+              "patient_id": sample, "ont_multiplex_group": run, "ont_flowcell_no": flowcell,
+              "ont_barcode": barcode, "notes": note, "sample_material": "Plasmodium falciparum"}
+    return [values.get(c, "") for c in ft.SHEET_COLUMNS]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", required=True, help="fetch folder")
@@ -107,9 +115,8 @@ def main():
                 write_fastq(os.path.join(a.out, "parts_b", run, "fastq_pass", bc, "b.fastq.gz"), rb)
             sample = "%s_%s" % (run, bc)
             truth.append([run, bc, sample, fc + "_" + da, fc + "_" + db, share / 100.0, n_a, n_b, total])
-            sheet.append(["Admixture_synthetic", "DRAG1", run, run, "", fc, bc, sample, sample,
-                          sample, "", "synthetic mixture", "Plasmodium falciparum", "", "", "", "",
-                          "", "", sample, "", "donors %s + %s at %g%% minor (tests/admixture)" % (da, db, share)])
+            sheet.append(sheet_row(run, bc, sample, fc,
+                                   "donors %s + %s at %g%% minor (tests/admixture)" % (da, db, share)))
     if not runs:
         sys.exit("no flowcell had enough donors")
     with open(os.path.join(a.out, "runs.csv"), "w", newline="") as fh:
