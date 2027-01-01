@@ -45,8 +45,8 @@ message(sprintf("[mix] min_cov=%g mixed_min_frac=%g draws=%d seed=%d", min_cov, 
 markers <- adm_markers(ROOT)
 donors <- utils::read.delim(donors_file, stringsAsFactors = FALSE)
 donors <- donors[donors$ok %in% c(TRUE, "TRUE"), ]
-# Blood spots and venous blood are scored apart (their noise differs) and de Cesare's runs are
-# a lab check, never mixture donors: pick the flowcells of one group with --flowcell DBS_A,DBS_B.
+# Blood spots and venous blood are scored apart (their noise differs), and de Cesare's
+# runs are never mixture donors: pick the flowcells of one group with --flowcell DBS_A,DBS_B.
 if (!is.null(opt("flowcell"))) donors <- donors[donors$flowcell %in% strsplit(opt("flowcell"), ",")[[1]], ]
 if ("study" %in% names(donors)) donors <- donors[donors$study != "PRJNA956048", ]
 groups <- unique(sub("_.*$", "", donors$flowcell))
