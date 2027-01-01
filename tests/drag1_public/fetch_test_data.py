@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fetch everything `-profile test` needs: four published DRAG1 blood-spot samples and the Clair3 model.
+"""Fetch everything `-profile test` needs: five published DRAG1 samples (four blood spots and a venous msp1 mock) and the Clair3 model.
 
-Reads: the four samples in tests/drag1_public/samples.csv, from Girgis et al. 2023
+Reads: the five samples in tests/drag1_public/samples.csv, from Girgis et al. 2023
 (Nat Microbiol 8:2365), ENA study PRJEB60231, ONT R10.4.1, Guppy 6.3.9 SUP. They come
 from the European Nucleotide Archive (ENA). When ENA fails or is slow, it falls back
 to NCBI's SRA mirror of the same runs. Each file is verified before it is used:

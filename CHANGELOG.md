@@ -36,7 +36,7 @@
   A codon with too few reads makes the haplotype `NA`; it is never read as 3D7.
   The existing nucleotide tables are unchanged. New resource
   `assets/resources/csp_cds_3d7.fasta`, and `tests/test_csp_haplotypes.R`.
-- `tests/drag1_public/check_results.py` has an eighth check: every test sample's
+- `tests/drag1_public/check_results.py` has a csp check: every test sample's
   C-terminal haplotype is read completely and carries no amino-acid change outside
   residues 288-362, the range Girgis et al. 2023 report.
 
@@ -48,6 +48,30 @@
   The README's *Sample sheet columns* lists which columns the pipeline reads. No
   pipeline code changed.
 
+## Unreleased: msp1 is reported, and tested on a public venous-blood sample (2027-01)
+
+- **Stage 12 reports msp1 coverage** (`msp1_coverage_median`, `_below_5pcnt`,
+  `_below_10pcnt`, `_above_threshold` in `*_coverage_by_run_sample*.csv`, and an msp1
+  row in the run summary), with the same `--min_cov` threshold as the other amplicons.
+  The block had been commented out since msp1 was not amplified. A cohort without
+  msp1 reads reports it below threshold.
+- **Stage 13 writes `*_msp1_nref_genotype_calls_long.csv`** beside the csp table. It
+  was computed but never written. It is header-only when no sample has msp1 reads.
+- **The public test gains a mock msp1 sample:** public run ERR12030029
+  (G22B015_V1, a venous-blood sample from Girgis et al. 2023, PRJEB60231), whose reads
+  include msp1. The dried blood spots carry none, so the test now expects msp1 above
+  threshold in the mock sample only. The venous run's flowcell and barcode are not
+  taken from the paper, so it sits on a placeholder run (`MOCK_VEN`, `barcode01`).
+  `check_results.py` gains an msp1 check (9 checks), and its Table 2 constraints now
+  apply to the dried blood spots only.
+- **An amplicon with no reads now reports depth 0 and `above_threshold` FALSE in stage 12**
+  (all seven amplicons, per-sample table and run summary). Before, a sample with no reads
+  on an amplicon reported NA (and min Inf, max -Inf), so stage 14's `sample_qc` was NA
+  for it; it is now PASS or FAIL.
+- **`--drug_resistance` now checks before any compute** that `--reference_manifest` lists
+  crt, dhfr, dhps, mdr1, k13, csp and msp1. A manifest without msp1 used to finish; it
+  now stops at the start instead of at stage 12 (README: the resistance analysis needs the
+  full panel).
 
 ## Unreleased: public container images (2026-12)
 

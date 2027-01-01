@@ -64,12 +64,22 @@ workflow {
     def preflight = []
 
     // Reference panel: every FASTA named in the manifest must exist.
+    def manifest_ids = []
     file(params.reference_manifest).readLines().drop(1).each { row ->
         if (!row?.trim()) return
         def cols = row.split(',')
+        manifest_ids << cols[0].trim()
         def rp = cols.size() > 1 ? cols[1].trim() : ''
         def rf = rp.startsWith('/') ? file(rp) : file("${projectDir}/${rp}")
         if (!rf.exists()) preflight << "reference FASTA missing for '${cols[0]}': ${rf}"
+    }
+
+    // The resistance stages each read every amplicon's coverage, so a manifest missing
+    // one would stop stage 12 after all the alignment and calling.
+    if (params.drug_resistance) {
+        def missing = ['crt', 'dhfr', 'dhps', 'mdr1', 'k13', 'csp', 'msp1'] - manifest_ids
+        if (missing)
+            preflight << "--drug_resistance needs the full amplicon panel in --reference_manifest; missing: ${missing.join(', ')}. Add them, or run with --drug_resistance false."
     }
 
     // Clair3 model: Clair3 2.x loads PyTorch weights (pileup.pt, full_alignment.pt).
