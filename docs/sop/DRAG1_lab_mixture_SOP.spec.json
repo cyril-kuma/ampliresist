@@ -8,198 +8,641 @@
  "purpose": "This procedure describes how to prepare a DRAG1 lab-mixture series from two single-clone *Plasmodium falciparum* lines at set minor shares, sequence the mixtures on Oxford Nanopore, and read out the resistance-allele calls at a set of read depths. The series tests whether the pipeline's 10% pooled mixed-call rule flags a minor allele at the shares and depths it is meant to catch.",
  "scope": "This procedure applies to trained laboratory staff who prepare DRAG1 amplicon libraries, run Oxford Nanopore sequencing on R10.4.1 flow cells and run the ampliresist pipeline on the results. It covers the sample set, the mixture set-up, the DRAG1 multiplex PCR, barcoding and sequencing, the depth series and the readout. It does not cover field samples or clinical reporting.",
  "front_matter": [
-  {"heading": "Safety", "content": [
-   "Wear a lab coat and gloves at every step. Dispose of PCR products and used tips as the laboratory's waste rules require."
-  ]},
-  {"heading": "Definitions", "content": [
-   {"type": "bullets", "items": [
-    "**Clone:** a single-clone *P. falciparum* line, here 3D7 or Dd2.",
-    "**Major clone:** the clone that supplies most of the DNA in a mixture.",
-    "**Minor share:** the fraction of a mixture's DNA that comes from the minor clone, given as a percentage.",
-    "**Depth:** reads per marker position after the pipeline's filters, as reported in the stage 12 coverage table.",
-    "**Mixed call:** a panel call flagged mixed when its second most common base has at least 10% of the reads (pipeline setting `--mixed_min_frac 0.10`)."
-   ]}
-  ]}
+  {
+   "heading": "Safety",
+   "content": [
+    "Wear a lab coat and gloves at every step. Dispose of PCR products and used tips as the laboratory's waste rules require."
+   ]
+  },
+  {
+   "heading": "Definitions",
+   "content": [
+    {
+     "type": "bullets",
+     "items": [
+      "**Clone:** a single-clone *P. falciparum* line, here 3D7 or Dd2.",
+      "**Major clone:** the clone that supplies most of the DNA in a mixture.",
+      "**Minor share:** the fraction of a mixture's DNA that comes from the minor clone, given as a percentage.",
+      "**Depth:** reads per marker position, as in the per-position depth column of the panel read-call table. The stage 12 coverage table gives the median per amplicon.",
+      "**Mixed call:** a panel call flagged mixed when its second most common base has at least 10% of the reads (pipeline setting --mixed_min_frac 0.10)."
+     ]
+    }
+   ]
+  }
  ],
  "steps": [
   {
    "title": "Sample set and barcode plan",
    "intro": "This step fixes which clones are mixed, at which shares, in how many replicates and on which barcodes. Complete it before any DNA is handled.",
    "content": [
-    {"type": "paragraph", "text": "The series uses two clones, 3D7 and Dd2, in both directions. Series A has 3D7 as the major clone and Dd2 as the minor clone. Series B has Dd2 as the major clone and 3D7 as the minor clone. The 0% mixture is the pure major clone, so both pure clones are sequenced within the series and need no separate library."},
-    {"type": "table", "caption": "Mixture design", "layout": "full",
-     "header": ["Series", "Major clone", "Minor clone", "Minor shares (%)", "Replicates", "Mixtures"],
+    {
+     "type": "paragraph",
+     "text": "The series uses two clones, 3D7 and Dd2, in both directions. Series A has 3D7 as the major clone and Dd2 as the minor clone. Series B has Dd2 as the major clone and 3D7 as the minor clone. The 0% mixture is the pure major clone, so both pure clones are sequenced within the series and need no separate library."
+    },
+    {
+     "type": "table",
+     "caption": "Mixture design",
+     "layout": "full",
+     "header": [
+      "Series",
+      "Major clone",
+      "Minor clone",
+      "Minor shares (%)",
+      "Replicates",
+      "Mixtures"
+     ],
      "rows": [
-      ["A", "3D7", "Dd2", "0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50", "2 (R1, R2)", "22"],
-      ["B", "Dd2", "3D7", "0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50", "2 (R1, R2)", "22"],
-      ["Total", "", "", "", "", "44"]
-     ]},
-    {"type": "table", "caption": "Barcode plan for the two flow cells", "layout": "full",
-     "header": ["Flow cell", "Barcodes", "Sample ID", "Content"],
+      [
+       "A",
+       "3D7",
+       "Dd2",
+       "0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50",
+       "2 (R1, R2)",
+       "22"
+      ],
+      [
+       "B",
+       "Dd2",
+       "3D7",
+       "0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50",
+       "2 (R1, R2)",
+       "22"
+      ],
+      [
+       "Total",
+       "",
+       "",
+       "",
+       "",
+       "44"
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "caption": "Barcode-to-sample assignment (barcodes 01 to 22)",
+     "layout": "full",
+     "header": [
+      "Barcode",
+      "Flow cell FC-A (series A)",
+      "Flow cell FC-B (series B)"
+     ],
      "rows": [
-      ["FC-A", "01 to 22", "DRAG1LM_A_<share>_<R1 or R2>", "Series A mixtures, in share order (0% to 50%), replicate R1 then R2"],
-      ["FC-A", "23", "NC", "No-template control; the pipeline needs one per flow cell"],
-      ["FC-A", "24", "none", "Spare; leave empty"],
-      ["FC-B", "01 to 22", "DRAG1LM_B_<share>_<R1 or R2>", "Series B mixtures, in share order (0% to 50%), replicate R1 then R2"],
-      ["FC-B", "23", "NC", "No-template control; the pipeline needs one per flow cell"],
-      ["FC-B", "24", "none", "Spare; leave empty"]
-     ]},
-    {"type": "note", "text": "Write a share with a decimal point as a letter p, so 7.5% becomes 7p5. No sample ID may contain a double underscore, because the pipeline uses it to separate the run name."}
+      [
+       "01",
+       "DRAG1LM_A_0_R1",
+       "DRAG1LM_B_0_R1"
+      ],
+      [
+       "02",
+       "DRAG1LM_A_0_R2",
+       "DRAG1LM_B_0_R2"
+      ],
+      [
+       "03",
+       "DRAG1LM_A_1_R1",
+       "DRAG1LM_B_1_R1"
+      ],
+      [
+       "04",
+       "DRAG1LM_A_1_R2",
+       "DRAG1LM_B_1_R2"
+      ],
+      [
+       "05",
+       "DRAG1LM_A_2_R1",
+       "DRAG1LM_B_2_R1"
+      ],
+      [
+       "06",
+       "DRAG1LM_A_2_R2",
+       "DRAG1LM_B_2_R2"
+      ],
+      [
+       "07",
+       "DRAG1LM_A_3_R1",
+       "DRAG1LM_B_3_R1"
+      ],
+      [
+       "08",
+       "DRAG1LM_A_3_R2",
+       "DRAG1LM_B_3_R2"
+      ],
+      [
+       "09",
+       "DRAG1LM_A_5_R1",
+       "DRAG1LM_B_5_R1"
+      ],
+      [
+       "10",
+       "DRAG1LM_A_5_R2",
+       "DRAG1LM_B_5_R2"
+      ],
+      [
+       "11",
+       "DRAG1LM_A_7p5_R1",
+       "DRAG1LM_B_7p5_R1"
+      ],
+      [
+       "12",
+       "DRAG1LM_A_7p5_R2",
+       "DRAG1LM_B_7p5_R2"
+      ],
+      [
+       "13",
+       "DRAG1LM_A_10_R1",
+       "DRAG1LM_B_10_R1"
+      ],
+      [
+       "14",
+       "DRAG1LM_A_10_R2",
+       "DRAG1LM_B_10_R2"
+      ],
+      [
+       "15",
+       "DRAG1LM_A_15_R1",
+       "DRAG1LM_B_15_R1"
+      ],
+      [
+       "16",
+       "DRAG1LM_A_15_R2",
+       "DRAG1LM_B_15_R2"
+      ],
+      [
+       "17",
+       "DRAG1LM_A_20_R1",
+       "DRAG1LM_B_20_R1"
+      ],
+      [
+       "18",
+       "DRAG1LM_A_20_R2",
+       "DRAG1LM_B_20_R2"
+      ],
+      [
+       "19",
+       "DRAG1LM_A_30_R1",
+       "DRAG1LM_B_30_R1"
+      ],
+      [
+       "20",
+       "DRAG1LM_A_30_R2",
+       "DRAG1LM_B_30_R2"
+      ],
+      [
+       "21",
+       "DRAG1LM_A_50_R1",
+       "DRAG1LM_B_50_R1"
+      ],
+      [
+       "22",
+       "DRAG1LM_A_50_R2",
+       "DRAG1LM_B_50_R2"
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "caption": "Barcodes 23 and 24 on each flow cell",
+     "layout": "full",
+     "header": [
+      "Flow cell",
+      "Barcode 23",
+      "Barcode 24"
+     ],
+     "rows": [
+      [
+       "FC-A",
+       "NC (no-template control; the pipeline needs one per flow cell)",
+       "Spare; leave empty"
+      ],
+      [
+       "FC-B",
+       "NC (no-template control; the pipeline needs one per flow cell)",
+       "Spare; leave empty"
+      ]
+     ]
+    },
+    {
+     "type": "note",
+     "text": "Write a share with a decimal point as a letter p, so 7.5% becomes 7p5. No sample ID may contain a double underscore, because the pipeline uses it to separate the run name."
+    }
    ]
   },
   {
    "title": "Preparation of clone stocks",
    "intro": "This step makes two dilutions of each clone, so that every mixture can be pipetted accurately at its minor share.",
    "content": [
-    {"type": "materials",
-     "consumables": ["Low-retention 1.5 mL tubes", "Filtered pipette tips", "Labels"],
-     "reagents": ["3D7 gDNA stock, quantified", "Dd2 gDNA stock, quantified", "Elution buffer (EB)", "Qubit dsDNA HS Assay kit"],
-     "equipment": ["Micropipettes (0.5 to 10 µL and 10 to 100 µL)", "Qubit fluorometer", "Vortex mixer", "Minifuge"]
+    {
+     "type": "materials",
+     "consumables": [
+      "Low-retention 1.5 mL tubes",
+      "Filtered pipette tips",
+      "Labels"
+     ],
+     "reagents": [
+      "3D7 gDNA stock, quantified",
+      "Dd2 gDNA stock, quantified",
+      "Elution buffer (EB)",
+      "Qubit dsDNA HS Assay kit"
+     ],
+     "equipment": [
+      "Micropipettes (0.5 to 10 µL and 10 to 100 µL)",
+      "Qubit fluorometer",
+      "Vortex mixer",
+      "Minifuge"
+     ]
     },
-    {"type": "procedure", "steps": [
-     "Quantify each clone stock with the Qubit dsDNA HS assay and record the concentration in ng/µL.",
-     "Dilute each clone to 1.0 ng/µL in EB. Call this stock S1. Mix by flicking the tube and spin it down.",
-     "Dilute S1 ten-fold in EB to 0.1 ng/µL. Call this stock S2. Mix and spin down.",
-     "Label every stock with the clone, the stock name (S1 or S2), the concentration and the date."
-    ]},
-    {"type": "caution", "text": "Never pipette from a minor-clone stock into a major-clone tube. Change tips between clones and between every mixture."}
+    {
+     "type": "procedure",
+     "steps": [
+      "Quantify each clone stock with the Qubit dsDNA HS assay and record the concentration in ng/µL.",
+      "Dilute each clone to 1.0 ng/µL in EB. Call this stock S1. Mix by flicking the tube and spin it down.",
+      "Dilute S1 ten-fold in EB to 0.1 ng/µL. Call this stock S2. Mix and spin down.",
+      "Label every stock with the clone, the stock name (S1 or S2), the concentration and the date."
+     ]
+    },
+    {
+     "type": "caution",
+     "text": "Never pipette from a minor-clone stock into a major-clone tube. Change tips between clones and between every mixture."
+    }
    ]
   },
   {
    "title": "Mixture set-up",
    "intro": "Each mixture is 15 µL and holds 10 ng of DNA in total. The minor mass is the minor share of 10 ng, and the major clone makes up the rest.",
    "content": [
-    {"type": "table", "caption": "Volumes for each 15 µL mixture", "layout": "full",
-     "header": ["Minor share (%)", "Minor stock", "Minor DNA (ng)", "Minor volume (µL)", "Major volume, S1 (µL)", "EB (µL)", "Total (µL)"],
+    {
+     "type": "table",
+     "caption": "Volumes for each 15 µL mixture",
+     "layout": "full",
+     "header": [
+      "Minor share (%)",
+      "Minor stock",
+      "Minor DNA (ng)",
+      "Minor volume (µL)",
+      "Major volume, S1 (µL)",
+      "EB (µL)",
+      "Total (µL)"
+     ],
      "rows": [
-      ["0", "none", "0", "0", "10.0", "5.0", "15.0"],
-      ["1", "S2", "0.1", "1.0", "9.9", "4.1", "15.0"],
-      ["2", "S2", "0.2", "2.0", "9.8", "3.2", "15.0"],
-      ["3", "S2", "0.3", "3.0", "9.7", "2.3", "15.0"],
-      ["5", "S2", "0.5", "5.0", "9.5", "0.5", "15.0"],
-      ["7.5", "S1", "0.75", "0.75", "9.25", "5.0", "15.0"],
-      ["10", "S1", "1.0", "1.0", "9.0", "5.0", "15.0"],
-      ["15", "S1", "1.5", "1.5", "8.5", "5.0", "15.0"],
-      ["20", "S1", "2.0", "2.0", "8.0", "5.0", "15.0"],
-      ["30", "S1", "3.0", "3.0", "7.0", "5.0", "15.0"],
-      ["50", "S1", "5.0", "5.0", "5.0", "5.0", "15.0"]
-     ]},
-    {"type": "procedure", "steps": [
-     "Label one tube per mixture with the series, the share and the replicate (R1 or R2), for example DRAG1LM_A_7p5_R2.",
-     "Add the major volume of S1 of the major clone to the tube, then the minor volume from the stock named in the table, then EB to 15.0 µL.",
-     "Mix by pipetting up and down five times. Spin down.",
-     "Record the volumes actually pipetted, and the Qubit values they came from, in the run record."
-    ]},
-    {"type": "note", "text": "The shares are nominal. They assume both clones' DNA is quantified correctly and that the two genomes are of similar size. The reads decide the share the pipeline observes."}
+      [
+       "0",
+       "none",
+       "0",
+       "0",
+       "10.0",
+       "5.0",
+       "15.0"
+      ],
+      [
+       "1",
+       "S2",
+       "0.1",
+       "1.0",
+       "9.9",
+       "4.1",
+       "15.0"
+      ],
+      [
+       "2",
+       "S2",
+       "0.2",
+       "2.0",
+       "9.8",
+       "3.2",
+       "15.0"
+      ],
+      [
+       "3",
+       "S2",
+       "0.3",
+       "3.0",
+       "9.7",
+       "2.3",
+       "15.0"
+      ],
+      [
+       "5",
+       "S2",
+       "0.5",
+       "5.0",
+       "9.5",
+       "0.5",
+       "15.0"
+      ],
+      [
+       "7.5",
+       "S1",
+       "0.75",
+       "0.75",
+       "9.25",
+       "5.0",
+       "15.0"
+      ],
+      [
+       "10",
+       "S1",
+       "1.0",
+       "1.0",
+       "9.0",
+       "5.0",
+       "15.0"
+      ],
+      [
+       "15",
+       "S1",
+       "1.5",
+       "1.5",
+       "8.5",
+       "5.0",
+       "15.0"
+      ],
+      [
+       "20",
+       "S1",
+       "2.0",
+       "2.0",
+       "8.0",
+       "5.0",
+       "15.0"
+      ],
+      [
+       "30",
+       "S1",
+       "3.0",
+       "3.0",
+       "7.0",
+       "5.0",
+       "15.0"
+      ],
+      [
+       "50",
+       "S1",
+       "5.0",
+       "5.0",
+       "5.0",
+       "5.0",
+       "15.0"
+      ]
+     ]
+    },
+    {
+     "type": "procedure",
+     "steps": [
+      "Label one tube per mixture with the series, the share and the replicate (R1 or R2), for example DRAG1LM_A_7p5_R2.",
+      "Add the major volume of S1 of the major clone to the tube, then the minor volume from the stock named in the table, then EB to 15.0 µL.",
+      "Mix by pipetting up and down five times. Spin down.",
+      "Record the volumes actually pipetted, and the Qubit values they came from, in the run record."
+     ]
+    },
+    {
+     "type": "note",
+     "text": "The shares are nominal. They assume both clones' DNA is quantified correctly and that the two genomes are of similar size. The reads decide the share the pipeline observes."
+    }
    ]
   },
   {
    "title": "DRAG1 multiplex PCR",
-   "intro": "This step amplifies the seven DRAG1 amplicons from every mixture, with the same template mass in every tube.",
+   "intro": "This step amplifies the DRAG1 amplicons from every mixture, with the same template mass in every tube, and cleans up the products before library preparation.",
    "content": [
-    {"type": "materials",
-     "consumables": ["PCR strips or plate", "Filtered pipette tips"],
-     "reagents": ["DRAG1 multiplex primer pool (seven amplicons: crt, dhfr, dhps, mdr1, kelch13, msp1, csp)", "PCR master mix, as the DRAG1 PCR protocol specifies"],
-     "equipment": ["Thermocycler", "Micropipettes"]
+    {
+     "type": "materials",
+     "consumables": [
+      "PCR strips or plate",
+      "Filtered pipette tips"
+     ],
+     "reagents": [
+      "DRAG1 multiplex primer pool for crt, dhfr, dhps, mdr1, kelch13 and csp",
+      "Separate msp1 primers, run in their own PCR",
+      "PCR master mix and polymerase, as the DRAG1 PCR protocol specifies for each reaction",
+      "AMPure XP beads for the clean-up of the combined products"
+     ],
+     "equipment": [
+      "Thermocycler",
+      "Micropipettes"
+     ]
     },
-    {"type": "procedure", "steps": [
-     "Set up one PCR per mixture, using the same template volume from each mixture, as the DRAG1 PCR protocol sets it. Every mixture then carries the same DNA mass.",
-     "Add one no-template control to each PCR batch.",
-     "Run the cycling programme of the DRAG1 PCR protocol.",
-     "Check the products on the lab's standard amplicon check and record the result for each mixture."
-    ]},
-    {"type": "important", "text": "The primer concentrations, master mix volumes and cycling programme are not set in this procedure. They must be entered from the DRAG1 PCR protocol before the first bench run."}
+    {
+     "type": "procedure",
+     "steps": [
+      "Set up the multiplex PCR of crt, dhfr, dhps, mdr1, kelch13 and csp for each mixture, using the same template volume from each mixture as the DRAG1 PCR protocol sets it. Every mixture then carries the same DNA mass.",
+      "Set up the separate msp1 PCR for each mixture, from the same template volume, with the polymerase the DRAG1 PCR protocol specifies for it.",
+      "Add one no-template control to each PCR batch, for each of the two reactions.",
+      "Run the cycling programmes of the DRAG1 PCR protocol for each reaction.",
+      "Check both products on the lab's standard amplicon check and record the result for each mixture.",
+      "Combine the two products of each mixture and purify them with AMPure XP beads as the DRAG1 PCR protocol states. Elute in EB and quantify before Step 5."
+     ]
+    },
+    {
+     "type": "important",
+     "text": "The primer concentrations, master mix volumes, template volume and cycling programmes of both reactions, and the clean-up ratio, are not set in this procedure. They must be entered from the DRAG1 PCR protocol before the first bench run."
+    }
    ]
   },
   {
    "title": "Barcoding and library preparation",
-   "intro": "This step attaches one native barcode to each PCR product and pools the barcodes of each flow cell at equal mass.",
+   "intro": "This step attaches one native barcode to each purified PCR product and pools the barcodes of each flow cell at equal mass.",
    "content": [
-    {"type": "materials",
-     "consumables": ["1.5 mL DNA LoBind tubes", "Filtered pipette tips"],
-     "reagents": ["SQK-NBD114.24 native barcodes 01 to 24", "End-prep, barcode ligation and adapter reagents from the kit", "AMPure XP beads", "Elution buffer (EB)"],
-     "equipment": ["Magnetic rack", "Qubit fluorometer", "Thermal mixer or thermocycler", "Timer"]
+    {
+     "type": "materials",
+     "consumables": [
+      "1.5 mL DNA LoBind tubes",
+      "Filtered pipette tips"
+     ],
+     "reagents": [
+      "NEBNext FFPE DNA Repair Mix (NEB M6630)",
+      "NEBNext Ultra II End Repair/dA-Tailing Module (NEB E7546)",
+      "SQK-NBD114.24 native barcodes 01 to 24",
+      "NEB Blunt/TA Ligase Master Mix",
+      "EDTA",
+      "NEBNext Quick Ligation Reaction Buffer (5x)",
+      "Native Adapter (NA)",
+      "Quick T4 DNA Ligase",
+      "AMPure XP beads",
+      "Short Fragment Buffer (SFB)",
+      "Elution Buffer (EB)",
+      "Qubit dsDNA HS reagent"
+     ],
+     "equipment": [
+      "Magnetic rack",
+      "Qubit fluorometer",
+      "Thermal mixer or thermocycler",
+      "Timer"
+     ]
     },
-    {"type": "procedure", "steps": [
-     "Give each PCR product the barcode of its sample from the barcode plan in Step 1.",
-     "Follow the end-prep, barcode ligation and clean-up steps of the lab's barcoding SOP for gDNA (Ligation sequencing gDNA Native Barcoding), with the PCR product in place of gDNA.",
-     "Quantify each barcoded product and pool equal mass of every barcode for one flow cell.",
-     "Add the sequencing adapter and clean up the pool as the kit protocol states."
-    ]}
+    {
+     "type": "procedure",
+     "steps": [
+      "Give each purified PCR product the barcode of its sample from the barcode plan in Step 1.",
+      "Follow Steps 4 to 6 of the lab's Ligation sequencing gDNA-Native Barcoding SOP for end repair, barcode ligation, adapter ligation and the clean-ups. Start from the purified PCR product in place of gDNA, and skip that SOP's shearing and quality-control steps.",
+      "Quantify each barcoded library and pool equal mass of every barcode for one flow cell, the no-template control included."
+     ]
+    }
    ]
   },
   {
    "title": "Sequencing and basecalling",
    "intro": "This step sequences each flow cell and produces barcoded reads that the pipeline can read.",
    "content": [
-    {"type": "procedure", "steps": [
-     "Prime and load an R10.4.1 flow cell with the pool, as the kit protocol states.",
-     "Start the run and record the flow cell ID and the start time.",
-     "Stop the run when every barcode holds at least twice the deepest target in Step 7 at every marker. If a barcode falls short, record it; the depths it cannot reach are reported as not reached.",
-     "Basecall with Dorado v4.3.0 in the super-accuracy (SUP) mode, and demultiplex with the kit SQK-NBD114-24. The basecalling version must match the Clair3 model named in Step 7.",
-     "Keep the sequencing summary file with the run record."
-    ]}
+    {
+     "type": "procedure",
+     "steps": [
+      "Prime and load an R10.4.1 flow cell with the pool, following Step 7 of the lab's Ligation sequencing gDNA-Native Barcoding SOP.",
+      "Start the run and record the flow cell ID and the start time.",
+      "Stop the run when a first pipeline run on the reads written so far shows every barcode at 10,000 reads or more per amplicon, read as the median in the stage 12 coverage table. If a barcode falls short, record it; the depths it cannot reach are reported as not reached.",
+      "Basecall with Dorado, using the model dna_r10.4.1_e8.2_400bps_sup@v4.3.0 in SUP mode, and demultiplex with the kit SQK-NBD114-24. The Clair3 model named in Step 7 is the one that matches this basecaller.",
+      "Keep the sequencing summary file with the run record."
+     ]
+    }
    ]
   },
   {
    "title": "Depth series and pipeline run",
    "intro": "Depths of 50 to 5,000 reads per marker are made by subsampling the reads of each barcode. Each flow cell is sequenced once.",
    "content": [
-    {"type": "table", "caption": "Target depths", "layout": "compact",
-     "header": ["Depth (reads per marker)", "Run folder"],
-     "rows": [["50", "d50"], ["100", "d100"], ["250", "d250"], ["500", "d500"], ["1,000", "d1000"], ["2,000", "d2000"], ["5,000", "d5000"]]},
-    {"type": "procedure", "steps": [
-     "Run the pipeline on the full flow cells once, at its default `--min_cov 50`. Take each barcode's median depth over its markers from the stage 12 coverage table.",
-     "For each target depth d and each barcode b, set the subsampling fraction to d divided by the median depth of b. Use one fixed seed for all subsamples and record it.",
-     "Subsample the demultiplexed reads of each barcode with seqtk sample, and write them to a folder per depth, as in the table.",
-     "Write one run sheet and one sample sheet per flow cell and depth. The sample sheet has the 14 columns of the template in assets/samplesheet.template.csv, with ont_multiplex_group set to the run name.",
-     "Run each flow cell separately at each depth: `nextflow run . -profile docker --input runs_<series>_<depth>.csv --samplesheet samplesheet_<series>_<depth>.xlsx --min_cov <depth> --outdir results_<series>_<depth> --cohort_name DRAG1LM_<series>_<depth>`. Keep the default `--mixed_min_frac 0.10`.",
-     "Use the Clair3 model that matches the basecaller, `--clair3_model assets/references/clair3_models/r1041_e82_400bps_sup_v430`. The weights are not in the repository; download them once as the README describes."
-    ]},
-    {"type": "note", "text": "Each depth needs its own output folder, because a rerun into the same folder replaces the earlier tables."}
+    {
+     "type": "table",
+     "caption": "Target depths",
+     "layout": "compact",
+     "header": [
+      "Depth (reads per marker)",
+      "Run folder"
+     ],
+     "rows": [
+      [
+       "50",
+       "d50"
+      ],
+      [
+       "100",
+       "d100"
+      ],
+      [
+       "250",
+       "d250"
+      ],
+      [
+       "500",
+       "d500"
+      ],
+      [
+       "1,000",
+       "d1000"
+      ],
+      [
+       "2,000",
+       "d2000"
+      ],
+      [
+       "5,000",
+       "d5000"
+      ]
+     ]
+    },
+    {
+     "type": "procedure",
+     "steps": [
+      "Run the pipeline on the full flow cells once, at its default --min_cov 50. Take each barcode's median depth from the stage 12 coverage table: the median of its amplicon medians.",
+      "For each target depth d and each barcode b, set the subsampling fraction to d divided by the median depth of b. The no-template control on barcode 23 uses the same fraction as the field barcode with the median depth on its flow cell. Use one fixed seed for all subsamples and record it.",
+      "Subsample the demultiplexed reads of each barcode with seqtk sample, gzip the output, and write it to <run>/fastq_pass/barcodeNN/ in a folder per depth, as in the table. Write barcodes 01 to 23 only.",
+      "Write one run sheet and one sample sheet per flow cell and depth. In the run sheet, sequencing_dir points at the depth folder. The sample sheet has the 14 columns of the template in assets/samplesheet.template.csv, with ont_multiplex_group set to the run name.",
+      "Run each flow cell separately at each depth, with --min_cov 50 and --min_barcode_dir_size 1, as conf/test.config sets it for filtered reads: nextflow run . -profile docker --input runs_<series>_<depth>.csv --samplesheet samplesheet_<series>_<depth>.xlsx --min_cov 50 --min_barcode_dir_size 1 --outdir results_<series>_<depth> --cohort_name DRAG1LM_<series>_<depth>. Keep the default --mixed_min_frac 0.10.",
+      "Use the Clair3 model that matches the basecaller, assets/references/clair3_models/r1041_e82_400bps_sup_v430. The weights are not in the repository; download them once as the README describes."
+     ]
+    },
+    {
+     "type": "note",
+     "text": "Each depth needs its own output folder, because a rerun into the same folder replaces the earlier tables."
+    }
    ]
   },
   {
    "title": "Readout and decision",
-   "intro": "The bars below are set before any result is opened. They decide whether the 10% rule passes at each marker and depth.",
+   "intro": "The bars below are set before any result is opened. Each marker and depth has four libraries at 0% (two per series) and four at 15%, and every depth reuses the same libraries, so each bar is also given as a count.",
    "content": [
-    {"type": "table", "caption": "Bars for the readout", "layout": "full",
-     "header": ["Measure", "Bar", "Scored on"],
+    {
+     "type": "table",
+     "caption": "Bars for the readout",
+     "layout": "full",
+     "header": [
+      "Measure",
+      "Bar",
+      "Scored on"
+     ],
      "rows": [
-      ["False flags", "At most 1% of the share 0% libraries, at each marker and depth", "Mixed calls where the pure clone carries one allele"],
-      ["Detection", "At least 95% at a 15% minor share", "Markers where 3D7 and Dd2 carry different alleles"],
-      ["Observed minor share", "Within 2 percentage points of the set share, at 10% to 20%", "Mean minor fraction reported by the pipeline"]
-     ]},
-    {"type": "procedure", "steps": [
-     "Record the three bars, the date and the flow cell IDs in the run record before opening any result.",
-     "For each depth, read the mixed flag and the observed minor fraction of every library at each marker where the two clones differ.",
-     "Compare each result to its bar, and write a table by marker and depth that lists both replicates.",
-     "Report every missed bar with its marker, depth and share. Do not change a bar or the mixed rule after seeing the results."
-    ]},
-    {"type": "note", "text": "Two libraries per share are a small number. The table shows both replicates so that their spread is visible; it is not averaged away."}
+      [
+       "False flags",
+       "At most 1% of the 0% libraries: with four libraries, none may be flagged",
+       "Mixed calls where the pure clone carries one allele"
+      ],
+      [
+       "Detection",
+       "At least 95% at a 15% minor share: with four libraries, all four must be detected",
+       "Markers where 3D7 and Dd2 carry different alleles"
+      ],
+      [
+       "Observed minor share",
+       "Within 2 percentage points of the set share at 10% to 20%, as the mean of the four libraries at that share",
+       "Mean minor fraction reported by the pipeline"
+      ]
+     ]
+    },
+    {
+     "type": "procedure",
+     "steps": [
+      "Record the three bars, the date and the flow cell IDs in the run record before opening any result.",
+      "For each depth, score each cell at that cell's own depth, read from the depth column of the panel read-call table, not at the --min_cov setting. Read the mixed flag and the observed minor fraction of every library at each marker where the two clones differ.",
+      "Compare each result to its bar, and write a table by marker and depth that lists every library.",
+      "Report every missed bar with its marker, depth and share. Do not change a bar or the mixed rule after seeing the results."
+     ]
+    },
+    {
+     "type": "note",
+     "text": "Two libraries per share are a small number. The table shows both replicates so that their spread is visible; it is not averaged away."
+    }
    ]
   }
  ],
  "back_matter": [
-  {"heading": "Limitations", "content": [
-   {"type": "bullets", "items": [
-    "The series mixes DNA by mass. It has no allowance for PCR bias between the two clones, for chimeras or for parasite-density dropout at low parasite numbers.",
-    "Only markers where 3D7 and Dd2 carry different alleles can show a detection. Other markers are reported as having no detection rows, never as passing.",
-    "Depth is set by subsampling, so it does not reproduce the sampling noise of a lower-yield sequencing run.",
-    "Two libraries per share and direction give few independent mixtures; the intervals are wide."
-   ]}
-  ]},
-  {"heading": "Open items before the first bench run", "content": [
-   {"type": "bullets", "items": [
-    "Enter the DRAG1 PCR primer concentrations, master mix volumes, template volume and cycling programme (Step 4).",
-    "Confirm the 3D7 and Dd2 stocks, their sources and their quantification, and confirm that both are single clones.",
-    "Confirm the barcoding steps against the lab's gDNA barcoding SOP (Step 5)."
-   ]}
-  ]},
-  {"heading": "References", "content": [
-   {"type": "paragraph", "text": "Girgis ST, et al. Nanopore sequencing for real-time genomic surveillance of *Plasmodium falciparum*. *Nature Microbiology*. 2023;8:2365. doi:10.1038/s41564-023-01516-6."},
-   {"type": "paragraph", "text": "ampliresist pipeline, README, section Mixed calls, and docs/CALLABILITY.md: the 10% pooled mixed-call rule and the run-level background check."}
-  ]}
+  {
+   "heading": "Limitations",
+   "content": [
+    {
+     "type": "bullets",
+     "items": [
+      "The series mixes DNA by mass. It has no allowance for PCR bias between the two clones, for chimeras or for parasite-density dropout at low parasite numbers.",
+      "Only markers where 3D7 and Dd2 carry different alleles can show a detection. Other markers are reported as having no detection rows, never as passing.",
+      "Depth is set by subsampling, so it does not reproduce the sampling noise of a lower-yield sequencing run.",
+      "Two libraries per share and direction give few independent mixtures; the intervals are wide."
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Open items before the first bench run",
+   "content": [
+    {
+     "type": "bullets",
+     "items": [
+      "Enter the DRAG1 PCR primer concentrations, master mix volumes, template volume, cycling programmes and clean-up ratio for both reactions (Step 4).",
+      "Confirm the 3D7 and Dd2 stocks, their sources and their quantification, and confirm that both are single clones."
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "References",
+   "content": [
+    {
+     "type": "paragraph",
+     "text": "Girgis ST, Adika E, Nenyewodey FE, et al. Drug resistance and vaccine target surveillance of *Plasmodium falciparum* using nanopore sequencing in Ghana. *Nature Microbiology* 8:2365-2377 (2023). doi:10.1038/s41564-023-01516-6."
+    },
+    {
+     "type": "paragraph",
+     "text": "ampliresist pipeline, README, section Mixed calls, and docs/CALLABILITY.md: the 10% pooled mixed-call rule and the run-level background check."
+    }
+   ]
+  }
  ],
  "options": {
   "paper": "A4",

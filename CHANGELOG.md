@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: a lab SOP for the DRAG1 lab-mixture series (2027-01)
+
+- **A lab SOP for the DRAG1 lab-mixture series.** `docs/sop/DRAG1_lab_mixture_SOP.docx` sets out the mixture set-up, the DRAG1 PCR, barcoding, sequencing, the depth series by subsampling, and the readout bars for testing the 10% mixed-call rule on 3D7 and Dd2 mixtures. It changes no pipeline code or output. The one data change is a `Control_3D7` id in `assets/resources/control_ids.txt`, for the pure 3D7 clonal control; no sample uses it yet.
+
 ## Unreleased: a low-depth run with no csp variant finishes (2027-01)
 
 - **Stage 13 no longer stops when no csp C-terminal Clair3 record passes the
@@ -12,8 +16,6 @@
   records give the same tables as before.
 
 ## Unreleased: the negative control is judged against the run's own depth (2027-01)
-
-- **A lab SOP for the DRAG1 lab-mixture series.** `docs/sop/DRAG1_lab_mixture_SOP.docx` sets out the mixture set-up, the DRAG1 PCR, barcoding, sequencing, the depth series by subsampling, and the readout bars for testing the 10% mixed-call rule on 3D7 and Dd2 mixtures. It changes no pipeline code or output.
 
 - **Stage 13 fails a run whose negative control is over a relative cutoff.** At each
   assessed position the NC's depth (the run's NCs summed) is compared with the
