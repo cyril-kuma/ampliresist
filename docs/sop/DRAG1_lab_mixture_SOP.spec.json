@@ -37,7 +37,7 @@
    "content": [
     {
      "type": "paragraph",
-     "text": "The series uses two clones, 3D7 and Dd2, in both directions. Series A has 3D7 as the major clone and Dd2 as the minor clone. Series B has Dd2 as the major clone and 3D7 as the minor clone. The 0% mixture is the pure major clone, so both pure clones are sequenced within the series and need no separate library."
+     "text": "The series uses two clones, 3D7 and Dd2, in both directions. Series A has 3D7 as the major clone and Dd2 as the minor clone. Series B has Dd2 as the major clone and 3D7 as the minor clone. The 0% mixture is the pure major clone. Each flow cell also carries the pure minor clone on barcode 24 as a clonal control, so both pure clones are sequenced on every flow cell."
     },
     {
      "type": "table",
@@ -213,12 +213,12 @@
       [
        "FC-A",
        "NC (no-template control; the pipeline needs one per flow cell)",
-       "Spare; leave empty"
+       "Clonal control: pure Dd2, prepared as the 0% mixture in Step 3"
       ],
       [
        "FC-B",
        "NC (no-template control; the pipeline needs one per flow cell)",
-       "Spare; leave empty"
+       "Clonal control: pure 3D7, prepared as the 0% mixture in Step 3"
       ]
      ]
     },
@@ -544,7 +544,7 @@
      "steps": [
       "Run the pipeline on the full flow cells once, at its default --min_cov 50. Take each barcode's median depth from the stage 12 coverage table: the median of its amplicon medians.",
       "For each target depth d and each barcode b, set the subsampling fraction to d divided by the median depth of b. The no-template control on barcode 23 uses the same fraction as the field barcode with the median depth on its flow cell. Use one fixed seed for all subsamples and record it.",
-      "Subsample the demultiplexed reads of each barcode with seqtk sample and gzip the output. Write each barcode into its run folder, for example d50/DRAG1LM_A_d50, under fastq_pass, in a folder named barcode01 to barcode23. Write barcodes 01 to 23 only.",
+      "Subsample the demultiplexed reads of each barcode with seqtk sample and gzip the output. Write each barcode into its run folder, for example d50/DRAG1LM_A_d50, under fastq_pass, in a folder named barcode01 to barcode24. Write barcodes 01 to 24 only.",
       "Write one run sheet and one sample sheet per flow cell and depth. In the run sheet, sequencing_dir is the run folder, for example d50/DRAG1LM_A_d50; the run name is that folder's name and is also the ont_multiplex_group of the sample sheet. The sample sheet has the 14 columns of the template in assets/samplesheet.template.csv.",
       "Run each flow cell separately at each depth with nextflow run . -profile docker and the options in the table below, keeping the default mixed-call setting.",
       "Use the Clair3 model that matches the basecaller, r1041_e82_400bps_sup_v430, from the clair3_models folder. The weights are not in the repository; download them once as the README describes."
@@ -605,7 +605,7 @@
   },
   {
    "title": "Readout and decision",
-   "intro": "The bars below are set before any result is opened. Each marker and depth has four libraries at 0% (two per series) and four at 15%, and every depth reuses the same libraries, so each bar is also given as a count.",
+   "intro": "The bars below are set before any result is opened. Each marker and depth has six libraries at 0% (the two 0% mixtures of each series and the clonal control on each flow cell) and four at 15%, and every depth reuses the same libraries, so each bar is also given as a count.",
    "content": [
     {
      "type": "table",
@@ -619,7 +619,7 @@
      "rows": [
       [
        "False flags",
-       "At most 1% of the 0% libraries: with four libraries, none may be flagged",
+       "At most 1% of the 0% libraries: with six libraries, none may be flagged",
        "Mixed calls where the pure clone carries one allele"
       ],
       [
@@ -639,6 +639,7 @@
      "steps": [
       "Record the three bars, the date and the flow cell IDs in the run record before opening any result.",
       "For each depth, score each cell at that cell's own depth, read from the depth column of the panel read-call table, not at the --min_cov setting. Read the mixed flag and the observed minor fraction of every library at each marker where the two clones differ.",
+      "Report mdr1 Y184F (the A-to-T change) in its own rows, separately for series A (3D7 major) and series B (Dd2 major), so that a miss in one direction is not averaged away by the other.",
       "Compare each result to its bar, and write a table by marker and depth that lists every library.",
       "Report every missed bar with its marker, depth and share. Do not change a bar or the mixed rule after seeing the results."
      ]
