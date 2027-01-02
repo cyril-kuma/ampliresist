@@ -3,6 +3,7 @@
 # sample id (text before "__<run>", surrounding whitespace trimmed), case-sensitive.
 Control_HB3
 Control_Dd2
+Control_3D7
 Control_KH2
 control_KH2
 control_Dd2
