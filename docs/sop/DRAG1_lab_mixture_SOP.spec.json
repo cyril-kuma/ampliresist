@@ -553,7 +553,7 @@
     },
     {
      "type": "note",
-     "text": "The 50x depth step does not run yet. At 50x the pipeline's genotype-calls step stops on an empty variant table, a defect being fixed separately. Do not start the 50x runs until that fix is in; the runs at 250x complete on the public test reads at this version."
+     "text": "At 50x the pipeline completes on the public test reads at this version: all five flow cells finish with exit 0, and each panel read-call table carries the depth column."
     },
     {
      "type": "table",
