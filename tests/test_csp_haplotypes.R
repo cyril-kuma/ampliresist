@@ -90,5 +90,16 @@ rf <- nr_csp_residue_frequencies(cc, hp)
 check("residue frequency of the change at 299: 1 of 4 completely read samples",
       c(rf$n[rf$change == aa1], rf$n_called[rf$change == aa1]), c(1L, 4L))
 
+# Clair3 records as a sample-column table. A run where no record passed the depth
+# filter stopped stage 13 with "Error in 1:maxn: result would be too long a vector".
+rec <- data.frame(sample_id = character(), snp_id = character(), genotype = numeric())
+check("no csp record gives an empty table with the snp_id column only",
+      nr_csp_sample_calls(rec), data.frame(snp_id = character()))
+rec <- data.frame(sample_id = c("S2", "S2", "S1"), snp_id = c("csp_950_GA", "csp_1001_AG", "csp_950_GA"),
+                  genotype = c(1, 0, 1))
+check("one column per sample, 0 where it has no record, rows in snp_id order",
+      nr_csp_sample_calls(rec),
+      data.frame(snp_id = c("csp_1001_AG", "csp_950_GA"), S2 = c(0, 1), S1 = c(0, 1)))
+
 if (fails) { cat(fails, "failure(s)\n"); quit(status = 1) }
 cat("all csp haplotype checks passed\n")

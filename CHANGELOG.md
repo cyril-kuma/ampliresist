@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: a low-depth run with no csp variant finishes (2027-01)
+
+- **Stage 13 no longer stops when no csp C-terminal Clair3 record passes the
+  filters.** Such a run stopped with `Error in 1:maxn: result would be too long a
+  vector` while building the csp sample-column table. Low depth causes it: at 50x
+  on the public DRAG1 blood spots, 4 to 7 records in other genes passed the depth
+  filter, but none in the csp C-terminal window. That table is now written with
+  its `snp_id` header only, as the kelch13 and msp1 tables already were. The log
+  says so, and also says when no record at all passed the filters. Runs with
+  records give the same tables as before.
+
 ## Unreleased: the negative control is judged against the run's own depth (2027-01)
 
 - **Stage 13 fails a run whose negative control is over a relative cutoff.** At each

@@ -362,6 +362,11 @@ vcf_tbl_all_varinfo2 <- vcf_tbl_all_varinfo %>%
 
 dim(vcf_tbl_all_varinfo)
 dim(vcf_tbl_all_varinfo2)
+if (nrow(vcf_tbl_all_varinfo2) == 0) {
+  message("[stage2] no Clair3 record passed the filters in any sample (PASS, single base, depth >= ",
+          min_snp_dp, "x): the kelch13, csp and msp1 variant tables are empty. ",
+          "Panel markers are still called from read counts.")
+}
 
 
 ## Clean up columns
@@ -1262,47 +1267,12 @@ vcf_tbl_csp_ctd <- vcf_tbl_all_csp %>%
   filter((Pos >= 816) & (Pos <= 1143))  # end of central repeat region to primer
 
 
-# Create integer for each group
-vcf_tbl_csp_ctd <- vcf_tbl_csp_ctd %>%
-  mutate(sample_integer = cumsum(!duplicated(sample_id)))
-
-
-# loop through each sample integer to make list of genotype calls to add each one as a column to the key SNPs
-
-maxn <- max(vcf_tbl_csp_ctd$sample_integer)
-
-mylist_csp_vars <- list()
-
-for (t in 1:maxn) {
-  
-  sub <- vcf_tbl_csp_ctd %>%
-    filter(sample_integer==t) %>%
-    select(c("snp_id", "sample_id", "genotype"))
-  
-  ncolname <- sub[1,"sample_id"]
-  
-  colnames(sub) <- c("snp_id","sample_id",ncolname)
-  
-  sub <- sub %>% select(c("snp_id", ncolname))
-  
-  mylist_csp_vars[[t]] <- sub
-  
+# One row per position, one column per sample (bin/_csp_haplotypes.R).
+csp_samp_calls <- nr_csp_sample_calls(vcf_tbl_csp_ctd)
+if (nrow(csp_samp_calls) == 0) {
+  message("[stage2] no csp C-terminal Clair3 record passed the filters (depth >= ", min_snp_dp,
+          "x): the csp sample-column table is empty.")
 }
-
-# (removed a bare `mylist_csp_vars[[3]]` debug print: it hard-indexed the third
-# element and crashed with "subscript out of bounds" whenever fewer than three
-# samples carried csp variants -- harmless on a full flowcell, fatal on a small
-# cohort.)
-length(mylist_csp_vars)
-
-
-## Join everything together
-csp_samp_calls <- reduce(mylist_csp_vars, full_join, by = "snp_id")
-
-## replace NA with 0
-csp_samp_calls <- csp_samp_calls %>%
-  replace(is.na(.), 0) %>%
-  arrange(snp_id)
 
 head(csp_samp_calls)
 
