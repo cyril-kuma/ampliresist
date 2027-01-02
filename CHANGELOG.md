@@ -11,6 +11,24 @@
   says so, and also says when no record at all passed the filters. Runs with
   records give the same tables as before.
 
+## Unreleased: the public test scales to a cohort, and de Cesare for ama1 (2027-01)
+
+- **All 87 published Navrongo dried blood spots can be checked against the same known
+  answer.** `tests/drag1_public/make_cohort_samples.py` builds `samples_dbs87.csv` from
+  Girgis et al. 2023 Supplementary Table 6 (flowcell group and barcode) and ENA; the
+  four dried-blood-spot test rows are unchanged rows of it. Fetch it with
+  `fetch_test_data.py --samples tests/drag1_public/samples_dbs87.csv`; the reads-only
+  answer is in `expected_dbs87/` (`check_results.py --expected-dir tests/drag1_public/expected_dbs87 --samples tests/drag1_public/samples_dbs87.csv`;
+  it stops if an expected sample is missing from `--samples`, which would skip its Table 2 check).
+  The run-level background check then has 22 eligible samples per flowcell.
+- **de Cesare et al. 2024 (PRJNA956048) for ama1.** `tests/decesare_public/` fetches the
+  four clonal runs and the 3D7+Dd2 and 2-4 clone mock runs; `check_mixtures.py` counts
+  ama1 alleles from the reads. The published proportions are not recovered (3D7 reads at
+  about 0.3 of its published odds), so the check asserts clonal identity, absent clones,
+  detection at 0.2 or more and a rising series, and prints the bias. msp1 is not in
+  de Cesare's panel, and GB4 has one private ama1 position, so it cannot be estimated.
+  The pipeline has no ama1 caller.
+
 ## Unreleased: the negative control is judged against the run's own depth (2027-01)
 
 - **Stage 13 fails a run whose negative control is over a relative cutoff.** At each

@@ -233,6 +233,30 @@ call and alt fraction, and the reads-only call and alt fraction. The exit status
 is then 1. `python3 tests/drag1_public/test_check_results.py` checks the checker
 itself, and needs no reads or Docker.
 
+## Larger runs: the whole cohort, and de Cesare
+
+These are optional and not part of `-profile test`'s default inputs.
+
+**All 87 dried blood spots (4.2 GB, 4 flowcells of 21-22).** Nextflow's parameter schema
+rejects paths with spaces, and Docker only follows symlinks that resolve inside a shared
+folder, so keep the code, reads and outputs on real paths without spaces.
+
+```bash
+tests/drag1_public/fetch_test_data.py --samples tests/drag1_public/samples_dbs87.csv --dest /data/dbs87
+nextflow run . -profile test,docker --input /data/dbs87/runs.csv --samplesheet /data/dbs87/samplesheet.xlsx --outdir /data/dbs87_results -work-dir /data/dbs87_work
+tests/drag1_public/check_results.py --outdir /data/dbs87_results --expected-dir tests/drag1_public/expected_dbs87 \
+    --samples tests/drag1_public/samples_dbs87.csv
+```
+
+The work directory needs about 35 GB. `expected_dbs87/` is the reads-only answer for
+the 87 samples (`derive_expected.py --samples tests/drag1_public/samples_dbs87.csv --data-dir /data/dbs87 --outdir tests/drag1_public/expected_dbs87`);
+`make_cohort_samples.py` rebuilds the sample list from the paper's Supplementary Table 6.
+
+**de Cesare et al. 2024 (ama1).** `tests/decesare_public/fetch_decesare.py --dest <dir>`
+then `check_mixtures.py --data-dir <dir>` (1 GB; reads aligned with minimap2 or the
+pipeline's minimap2 image). The script's header says what it asserts and why the
+published proportions are not among those things. msp1 is not in de Cesare's panel.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

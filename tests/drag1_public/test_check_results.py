@@ -24,7 +24,7 @@ def read_tsv(name):
 
 
 def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None,
-          k13_class="validated", csp_change=None, csp_incomplete=None,
+          k13_class="validated", csp_change=None, csp_incomplete=None, csp_incomplete_mixed=None,
           msp1_extra=None, msp1_none=False):
     res = os.path.join(outdir, "04_resistance")
     os.makedirs(os.path.join(res, "02_genotype_calls"))
@@ -56,15 +56,15 @@ def build(outdir, flip=None, drop=None, depth_x=None, low_cov=None, k13_hit=None
             w.writerow([csp_change[0], csp_change[1], "%s%d%s" % ("N", csp_change[1], "K")])
     with open(os.path.join(res, "02_genotype_calls", "t_csp_ctd_haplotypes_samplerows.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["sample_id", "status", "codons_uncalled", "haplotype"])
+        w.writerow(["sample_id", "status", "codons_uncalled", "haplotype", "mixed_codons"])
         for s in samples:
             if s == csp_incomplete:
-                w.writerow([s, "incomplete", 2, "NA"])
+                w.writerow([s, "incomplete", 2, "NA", csp_incomplete_mixed or "NA"])
                 continue
             hap = "S301N"
             if csp_change and s == csp_change[0]:
                 hap = "%s+%s" % (hap, "N%dK" % csp_change[1]) if csp_change[1] > 301 else "N%dK+%s" % (csp_change[1], hap)
-            w.writerow([s, "called", 0, hap])
+            w.writerow([s, "called", 0, hap, "NA"])
     cov = read_tsv("expected_coverage.tsv")
     with open(os.path.join(res, "01_coverage_qc", "t_coverage_by_run_sample.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
@@ -108,6 +108,8 @@ CASES = [
     ("csp change outside residues 288-362", {"csp_change": ("G22DBS25", 200)}, 1, {"csp"}),
     ("csp change inside residues 288-362 passes", {"csp_change": ("G22DBS25", 350)}, 0, set()),
     ("csp haplotype incomplete though coverage is fine", {"csp_incomplete": "G22DBS84"}, 1, {"csp"}),
+    ("csp haplotype incomplete in a mixed infection passes",
+     {"csp_incomplete": "G22DBS84", "csp_incomplete_mixed": "298"}, 0, set()),
     ("msp1 of the venous mock sample below threshold", {"low_cov": ("G22B015_V1", "msp1")}, 1, {"coverage"}),
     ("msp1 calls for a sample without msp1 reads", {"msp1_extra": "G22DBS22"}, 1, {"msp1"}),
     ("no msp1 calls for the venous mock sample", {"msp1_none": True}, 1, {"msp1"}),
@@ -115,6 +117,18 @@ CASES = [
     ("WHO kelch13 candidate marker reported",
      {"k13_hit": "G22DBS84", "k13_class": "candidate_or_associated"}, 1, {"paper"}),
 ]
+
+
+def samples_mismatch_stops():
+    """An expected answer whose samples are not in --samples must stop the check, not skip Table 2 for them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        build(tmp)
+        p = subprocess.run([sys.executable, os.path.join(HERE, "check_results.py"), "--outdir", tmp,
+                            "--samples", os.path.join(HERE, "samples_dbs87.csv")],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    ok = p.returncode != 0 and "not in" in p.stdout and "PASS" not in p.stdout
+    print("%s  expected samples missing from --samples stop the check (exit %d)" % ("ok  " if ok else "FAIL", p.returncode))
+    return ok
 
 
 def main():
@@ -128,7 +142,9 @@ def main():
         if not ok:
             bad += 1
             print(out)
-    print("\n%d/%d cases behave as expected" % (len(CASES) - bad, len(CASES)))
+    if not samples_mismatch_stops():
+        bad += 1
+    print("\n%d/%d cases behave as expected" % (len(CASES) + 1 - bad, len(CASES) + 1))
     sys.exit(1 if bad else 0)
 
 

@@ -34,7 +34,8 @@ Checks (each prints PASS or FAIL with the cells that differ):
   8. reads vs paper  the reads-only answer itself satisfies the paper's constraints
                  (a sanity check on the expected answer, independent of the run)
   9. csp         the csp C-terminal tables: one haplotype row per test sample, each read
-                 completely (coverage above threshold, so none is incomplete), each
+                 completely (coverage above threshold; incomplete only in a sample that also shows mixed
+                 codons, since a mixed infection leaves a codon with no majority base uncalled), each
                  haplotype equal to its amino-acid changes, and no amino-acid change outside
                  residues 288-362, the range Girgis et al. 2023 report for Ghana
 
@@ -42,6 +43,8 @@ Exit status 0 only when every check passes.
 
 Usage:
   tests/drag1_public/check_results.py --outdir results_test
+  tests/drag1_public/check_results.py --outdir results_dbs87 --expected-dir tests/drag1_public/expected_dbs87 \\
+      --samples tests/drag1_public/samples_dbs87.csv
 Python 3.8+ standard library only.
 """
 import argparse
@@ -117,10 +120,15 @@ def main():
     exp_panel = read_tsv(os.path.join(a.expected_dir, "expected_panel_calls.tsv"))
     exp_cov = read_tsv(os.path.join(a.expected_dir, "expected_coverage.tsv"))
     exp_k13 = read_tsv(os.path.join(a.expected_dir, "expected_k13_who.tsv"))
-    paper = read_tsv(os.path.join(a.expected_dir, "paper_table2_navrongo_dbs.tsv"))
+    paper = read_tsv(os.path.join(HERE, "expected", "paper_table2_navrongo_dbs.tsv"))
     samples = sorted({r["sample_id"] for r in exp_panel})
     # Table 2 is about Navrongo dried blood spots only; the venous mock sample is outside it.
-    dbs = {r["sample_id"] for r in read_csv(a.samples) if r["sample_type"] == "Dried blood spot"}
+    sheet = read_csv(a.samples)
+    unlisted = sorted(set(samples) - {r["sample_id"] for r in sheet})
+    if unlisted:
+        sys.exit("%d sample(s) of %s are not in %s (%s): pass the --samples list the expected answer was derived "
+                 "from, or the Table 2 checks would skip them" % (len(unlisted), a.expected_dir, a.samples, ", ".join(unlisted[:5])))
+    dbs = {r["sample_id"] for r in sheet if r["sample_type"] == "Dried blood spot"}
     zero_markers = {r["aa_mut_name"] for r in paper
                     if r["navrongo_dbs_mutant"] == "0" and r["aa_mut_name"] != "K13_WHO"}
     print("Checking %s against %d reads-only panel cells (%d samples) and %d paper zero-count markers + kelch13"
@@ -268,8 +276,13 @@ def main():
         if h is None:
             problems.append("%s: no row in the csp haplotype table" % sid)
         elif h["status"] != "called" or h["haplotype"] in ("", "NA"):
-            problems.append("%s: csp haplotype not read completely (status %s, %s codons uncalled), "
-                            "though its csp coverage is above threshold" % (sid, h["status"], h.get("codons_uncalled")))
+            # A codon with no base at half the reads or more is uncalled by design, as in a mixed
+            # infection; the table lists mixed codons only among the called ones, so an incomplete
+            # row is a fault only when the sample shows no mixing at all.
+            mixed = [c for c in (h.get("mixed_codons") or "").split("+") if c and c != "NA"]
+            if not mixed:
+                problems.append("%s: csp haplotype not read completely (status %s, %s codons uncalled, none mixed), "
+                                "though its csp coverage is above threshold" % (sid, h["status"], h.get("codons_uncalled")))
     aa_changes = {}
     for r in read_csv(files["csp_changes"]):
         if r["sample_id"] not in samples or r["change"] == "synonymous":
@@ -285,8 +298,10 @@ def main():
             if h["haplotype"] != want:
                 problems.append("%s csp haplotype %s differs from its changes %s" % (sid, h["haplotype"], want))
     n_ch = sum(len(v) for v in aa_changes.values())
-    rep.result("csp", problems, "%d samples read completely over the C-terminal window, %d amino-acid changes, all within residues %d-%d"
-               % (len(samples), n_ch, CSP_PAPER_RANGE[0], CSP_PAPER_RANGE[1]))
+    n_inc = sum(1 for sid in samples if sid in haps and haps[sid]["status"] != "called")
+    rep.result("csp", problems, "%d samples, %d read completely over the C-terminal window and %d incomplete, each in a sample with mixed codons; "
+               "%d amino-acid changes, all within residues %d-%d"
+               % (len(samples), len(samples) - n_inc, n_inc, n_ch, CSP_PAPER_RANGE[0], CSP_PAPER_RANGE[1]))
 
     print()
     if rep.failed:
