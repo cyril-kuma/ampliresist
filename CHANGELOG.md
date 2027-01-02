@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: a run with no variant over the depth threshold finishes (2027-01)
+
+- **Stage 13 no longer stops when no Clair3 record passes the depth filter.** Such a
+  run (the DRAG1 depth series at 50x, for example) stopped with `Error in 1:maxn:
+  result would be too long a vector` while building the csp sample-column table; so
+  did any run where no sample had a csp C-terminal record. That table is now written
+  with its `snp_id` header only, as the kelch13 and msp1 tables already were, and the
+  log says that no record passed the filters. Runs with records give the same tables
+  as before.
+
 ## Unreleased: the negative control is judged against the run's own depth (2027-01)
 
 - **Stage 13 fails a run whose negative control is over a relative cutoff.** At each
