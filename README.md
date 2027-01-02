@@ -217,6 +217,80 @@ call itself; the [run-level background check](#run-level-background-check) does)
 it does not cover kelch13 (outside the read-count panel), and replicate PCRs,
 not this rule, address low-template loss of a minor allele.
 
+### Where the label is unreliable
+
+The maps below come from the admixture benchmark (`docs/ADMIXTURE.md`): seeded mixtures of
+single-clone donors from published reads, called by the pipeline's own panel code at 50 to
+5,000 reads per cell. Each cell is checked against three bars, fixed before any data were read:
+
+- **FF, false flags:** a single clone labelled mixed. The bar is met when the point estimate is
+  at most 1% and the donor-resampled 95% upper bound is at most 2%.
+- **det, detection:** a 15% minor clone labelled mixed in at least 95% of mixtures. Tested only
+  where donor pairs differ at the marker.
+- **share, observed share:** the observed minor share within 2 percentage points of the set
+  share, at 10%, 15% and 20%.
+
+A cell with no code meets every bar that can be tested there. A cell with a code misses that
+bar, and keeps its mixed label: the code tells a reader that the label is unreliable at that
+marker and depth, and no call changes. A marker marked *false flags only* has no donor pair
+that differs at it, so its detection and share cannot be tested.
+
+**Blood spots (DBS A-D, ONT R10.4.1):** 11 donors, 30 donor pairs
+
+
+| marker | 50 | 100 | 250 | 500 | 1000 | 2000 | 5000 | bars tested |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| CRT\_K76T | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHFR\_N51I | det+share | share | share | share | share | share | share | false flags, detection, share |
+| DHFR\_C59R | FF+det+share | FF+det+share | FF+det+share | FF+share | FF+share | share | share | false flags, detection, share |
+| DHFR\_S108N | det | ok | ok | ok | ok | ok | ok | false flags, detection, share |
+| DHFR\_S108T | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHFR\_I164L | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHFR\_I164M | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_S436A | FF+det+share | FF+det+share | FF+share | FF+share | FF+share | FF+share | share | false flags, detection, share |
+| DHPS\_S436F | FF | FF | FF | FF | ok | ok | ok | false flags only |
+| DHPS\_A437G | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_K540E | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_K540N | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_A581G | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_A613T | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_A613S | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| MDR1\_N86Y | det | det | ok | ok | ok | ok | ok | false flags, detection, share |
+| MDR1\_Y184F | det | det | ok | ok | ok | ok | ok | false flags, detection, share |
+
+**Venous blood (VB A-F, R10.4):** 16 donors, 62 donor pairs
+
+
+| marker | 50 | 100 | 250 | 500 | 1000 | 2000 | 5000 | bars tested |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| CRT\_K76T | FF | FF | FF | FF | ok | ok | ok | false flags only |
+| DHFR\_N51I | FF | FF | ok | ok | ok | ok | ok | false flags only |
+| DHFR\_C59R | FF | FF | FF | FF | FF | FF | ok | false flags only |
+| DHFR\_S108N | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHFR\_S108T | not scored | not scored | not scored | not scored | not scored | not scored | not scored | no donor rows |
+| DHFR\_I164L | FF | ok | ok | ok | ok | ok | ok | false flags only |
+| DHFR\_I164M | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_S436A | FF+det+share | FF+det+share | FF+share | FF+share | FF+share | FF+share | FF+share | false flags, detection, share |
+| DHPS\_S436F | FF | FF | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_A437G | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_K540E | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_K540N | FF | FF | FF | ok | ok | ok | ok | false flags only |
+| DHPS\_A581G | FF | FF | FF | ok | ok | ok | ok | false flags only |
+| DHPS\_A613T | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| DHPS\_A613S | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| MDR1\_N86Y | ok | ok | ok | ok | ok | ok | ok | false flags only |
+| MDR1\_Y184F | FF+det | FF | ok | ok | ok | ok | ok | false flags, detection, share |
+
+Caveats:
+
+- **Few donors.** Each map rests on 11 or 16 donors, so a cell can move a lot with one donor
+  pair. Read it as a first measurement, not as a reference range.
+- **Lower bounds.** At noisy markers (dhfr C59R and dhps S436A and S436F most of all) the
+  false-flag rates may be lower bounds, because the benchmark skips donors already labelled
+  mixed at that marker.
+- **No donor screen.** Every donor pair is used. No per-marker screen of the second base is
+  applied, so a donor that carries a real second clone can add false flags.
+
 ## Run-level background check
 
 DNA that reaches every library of a run (contamination, amplicon carry-over) is

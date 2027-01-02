@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: mixed-call reliability map (2027-01)
+
+- **The README's Mixed calls section gains a by-marker, by-depth map** of where the 10% pooled
+  label passes or misses the false-flag, detection and share bars, for blood spots and
+  venous blood, from the admixture benchmark, with its caveats (few donors, lower-bound
+  false-flag rates at noisy markers, no donor screen). The rule, parameters and outputs are
+  unchanged; cells that miss keep their mixed label.
+
 ## Unreleased: a low-depth run with no csp variant finishes (2027-01)
 
 - **Stage 13 no longer stops when no csp C-terminal Clair3 record passes the
