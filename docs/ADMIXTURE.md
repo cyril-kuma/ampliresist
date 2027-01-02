@@ -160,4 +160,4 @@ above; its provenance is in `tests/admixture/fixtures/README.md`.
   can still be in a donor, and the systematic-position rule can hide a polymorphic position.
 - Thin numbers: the carrier markers are few, so intervals over donors are wide; read them
   before the rates.
-- The results of the published data, with bars set before reading it, are a separate task.
+- The results of the published data, with bars set before reading it, are in the README's Mixed calls section, Where the label is unreliable.
