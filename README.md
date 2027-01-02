@@ -288,8 +288,11 @@ Caveats:
 - **Lower bounds.** At noisy markers (dhfr C59R and dhps S436A and S436F most of all) the
   false-flag rates may be lower bounds, because the benchmark skips donors already labelled
   mixed at that marker.
-- **No donor screen.** Every donor pair is used. No per-marker screen of the second base is
-  applied, so a donor that carries a real second clone can add false flags.
+- **No per-marker donor screen.** Every donor pair is used. The donor rule
+  (`docs/ADMIXTURE.md`, Donor rule) checks every amplicon position, panel markers included, for
+  a second base of 2% or more on both strands. Its platform-noise exception skips a position on a
+  flowcell where half its runs carry such a base, so a donor with a real second clone at one of
+  those positions can add false flags.
 
 ## Run-level background check
 
