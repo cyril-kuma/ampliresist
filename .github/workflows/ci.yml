@@ -41,6 +41,7 @@ jobs:
           set -e
           python3 tests/test_controls.py
           python3 tests/admixture/test_admixture.py
+          python3 tests/test_k13_phasing.py
       - name: Shell tests
         run: |
           set -e

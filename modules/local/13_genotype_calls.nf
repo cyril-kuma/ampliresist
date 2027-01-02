@@ -14,6 +14,7 @@ process GENOTYPE_CALLS {
     path coverage_qc     // 01_coverage_qc/ - per-specimen, per-gene callability
     path vcfs
     path base_counts     // stage 12b *.base_counts.tsv, every barcode x amplicon
+    path k13_phasing     // stage 12c *.k13_marker_support.tsv and *.k13_read_codons.tsv.gz
     val  run_names
     path resources
     path samplesheet
@@ -27,6 +28,8 @@ process GENOTYPE_CALLS {
     cp -L *.vcf input/variant_calling_unzip/
     mkdir -p input/base_counts
     cp -L *.base_counts.tsv input/base_counts/
+    mkdir -p input/k13_phasing
+    cp -L *.k13_marker_support.tsv *.k13_read_codons.tsv.gz input/k13_phasing/
 
     export HOME="\$PWD"
     export NANORAVE_RUN_NAME='${params.cohort_name}'

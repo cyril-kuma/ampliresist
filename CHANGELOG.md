@@ -81,6 +81,20 @@
   now stops at the start instead of at stage 12 (README: the resistance analysis needs the
   full panel).
 
+## Unreleased: kelch13 marker phasing on single reads (2027-01)
+
+- **Stage 12c reads the 23 WHO kelch13 marker codons on every read** and stage 13 writes
+  `*_k13_marker_support.csv` and `*_k13_read_haplotypes.csv` to `02_genotype_calls/`.
+  One amplicon read spans every marker, so the markers on one molecule are read from the
+  read; no new tool. An indel inside a codon makes it uncallable on that read, never
+  reference.
+- **The panel's rules apply to these tables** (docs/k13_who_framework_note.md): the depth
+  threshold, the mixed-call fraction, the negative control, and a marker that most field
+  barcodes of a run carry at a similar share is run background and is not phased. Control
+  barcodes and the run's `run_background` status are labelled on every row.
+- Tests: `tests/test_k13_phasing.py`, `tests/test_k13_phasing.R` (CI), and
+  `tests/k13_phasing_public/run_mixture_check.py` on de Cesare 2024 (PRJNA956048).
+
 ## Unreleased: public container images (2026-12)
 
 - **The ten `ghcr.io/cyril-kuma/ampliresist-*` images are public**, so `-profile docker`

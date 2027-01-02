@@ -2,6 +2,7 @@
 // 05 — Drug-resistance analysis, run ONCE over the pooled cohort.
 //
 //   BAMs ───────> 12b base counts ──┐
+//   k13 BAMs ───> 12c k13 read codons ──> 13
 //   bedGraphs ──> 12 amplicon coverage ──┬──> 14 frequencies ──> 15 summary plots
 //                                        │
 //   VCFs ───────> 13 genotype calls ─────┴──> 17 complexity of infection
@@ -25,6 +26,7 @@
 
 include { AMPLICON_COVERAGE      } from '../../modules/local/12_amplicon_coverage'
 include { PANEL_PILEUP           } from '../../modules/local/12b_panel_pileup'
+include { K13_PHASING            } from '../../modules/local/12c_k13_phasing'
 include { GENOTYPE_CALLS         } from '../../modules/local/13_genotype_calls'
 include { RESISTANCE_FREQUENCIES } from '../../modules/local/14_resistance_frequencies'
 include { SUMMARY_TABLES         } from '../../modules/local/15_summary_tables'
@@ -51,7 +53,11 @@ workflow DRUG_RESISTANCE {
     // so a mixed infection is called from its reads, not from a caller's record.
     PANEL_PILEUP(bams)
 
+    // 12c: kelch13 WHO marker codons phased on single reads (kelch13 BAMs only).
+    K13_PHASING(bams.filter { meta, _bam, _bai -> meta.gene == 'k13' }, resources)
+
     GENOTYPE_CALLS(AMPLICON_COVERAGE.out.block, vcfs, PANEL_PILEUP.out.counts.collect(),
+                   K13_PHASING.out.support.mix(K13_PHASING.out.codons).collect(),
                    run_names, resources, samplesheet)
 
     RESISTANCE_FREQUENCIES(

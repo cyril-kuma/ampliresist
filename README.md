@@ -55,6 +55,7 @@ flowchart TD
 
     subgraph DR ["Drug resistance, pooled"]
         S12b[12b PANEL_PILEUP<br/>base counts per BAM]:::proc --> S13
+        S12c[12c K13_PHASING<br/>kelch13 codons per read]:::proc --> S13
         S12[12 AMPLICON_COVERAGE]:::proc --> S13[13 GENOTYPE_CALLS<br/>panel calls from read counts]:::proc --> S14[14 RESISTANCE_FREQUENCIES]:::proc --> S15[15 SUMMARY_TABLES]:::proc
         S13 --> S17[17 COMPLEXITY_OF_INFECTION]:::proc
         S12 --> S14
@@ -64,6 +65,7 @@ flowchart TD
     S08 --> S12
     S11 --> S13
     S07 --> S12b
+    S07 --> S12c
     S11b --> S17
     sheet --> S12
     sheet --> S13
@@ -77,7 +79,7 @@ flowchart TD
 ```
 
 The drug-resistance steps produce amplicon coverage (12), base counts at every
-amplicon position (12b), genotype calls (13), resistance frequencies (14),
+amplicon position (12b), kelch13 marker codons read on each read (12c), genotype calls (13, which also phases the kelch13 markers), resistance frequencies (14),
 summary plots (15) and conservative complexity-of-infection classifications (17).
 
 **Panel markers are genotyped from read counts**, not from variant-caller records:
@@ -269,7 +271,7 @@ not been tested on a lab dilution series. Details: `docs/CALLABILITY.md`.
 | `--run_background_action` | `mask` | What happens to a run that fails the [run-level background check](#run-level-background-check): `mask` (its panel calls become NA), `report` (calls kept, labelled in the long tables) or `stop` (stage 13 fails). |
 | `--min_barcode_dir_size` | `10` | MB. If *every* barcode is filtered out the run fails rather than producing nothing. Lower it for reads already filtered to Pf (e.g. from ENA). |
 | `--container_registry` | `ghcr.io/cyril-kuma` | Registry prefix of the per-tool images. The default is public; point this at your own registry to use a mirror (see *Container images*). |
-| `--drug_resistance` | `true` | Stages 12, 12b, 13–15 and 17. |
+| `--drug_resistance` | `true` | Stages 12, 12b, 12c, 13–15 and 17. |
 
 Parameters are validated against `nextflow_schema.json` before any work starts.
 
@@ -314,7 +316,7 @@ linux/amd64, except medaka and pycoQC (amd64 only).
 
 | Tool | Version | Steps | Image |
 |---|---|---|---|
-| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 01b, 04, 11b, 16 | `ampliresist-python:3.14.10` |
+| Python, Biopython, GNU coreutils | 3.14.10, 1.88, 9.12 | 01, 01b, 04, 11b, 12c, 16 | `ampliresist-python:3.14.10` |
 | NanoPlot | 1.48.0 | 02 | `ampliresist-nanoplot:1.48.0` |
 | pycoQC | 2.5.2 | 03 | `ampliresist-pycoqc:2.5.2` |
 | minimap2, samtools | 2.31, 1.25 | 05–07, 12b | `ampliresist-minimap2-samtools:2.31-1.25` |
@@ -341,6 +343,32 @@ Every run writes the versions it actually used to `pipeline_info/software_versio
     05_complexity/
   pipeline_info/                     timeline, report, trace, DAG, software_versions.yml
 ```
+
+### kelch13 marker phasing
+
+One kelch13 amplicon read spans all 23 WHO marker codons (P441L to A675V), so which
+markers sit on the same molecule can be read from the read. Stage 12c
+(`bin/phase_k13_markers.py`) reads the amino acid at every marker codon on every read;
+stage 13 (`bin/_k13_phasing.R`) applies the panel's rules and writes two tables to
+`04_resistance/02_genotype_calls/`:
+
+- `*_k13_marker_support.csv`: per barcode x marker, the reads whose codon is callable and
+  how many carry the reference, the marker or another amino acid. A read with a deletion
+  or insertion in the codon is uncallable, never wild type. `above_threshold` is
+  depth >= `--min_cov`, >= 5 marker reads and a share >= `--mixed_min_frac`.
+  `run_background_marker` marks a marker that at least 80% of a run's field barcodes
+  (at least 5) carry at a share of 5% or more with the reference allele present;
+  `nc_carries` a marker with >= 10 reads and >= 5% of the run's median field depth in the run's negative control (the panel's cutoff). Both are excluded
+  from phasing (`phased_marker` is `above_threshold` and not excluded), and the rows carry
+  the `role` of the control barcodes and the run's `run_background` label.
+- `*_k13_read_haplotypes.csv`: for each barcode, the markers phased and each haplotype over
+  them (`WT`, `C580Y`, `R539T+C580Y`), read counts, and `cis_combination` for a combination
+  on one read. A read uncallable at any phased codon is counted as unphased. Two markers
+  at one codon (C469Y/F, N537I/D) count as one codon.
+
+This is the composition of the reads, not a parasite count, and the background rule is what
+keeps a systematic per-codon error from being reported as a marker. Its test on the public
+de Cesare 2024 mixture series is `tests/k13_phasing_public/run_mixture_check.py`.
 
 Key genotype files in `04_resistance/02_genotype_calls/`:
 
@@ -409,6 +437,8 @@ is not confirmed.
 | `nextflow run . -profile docker -stub-run …` | validates the whole channel topology, in seconds once the images are present |
 | `nextflow run . -profile test,docker` | **public** end-to-end run on five published DRAG1 samples (Girgis et al. 2023, ENA PRJEB60231): four blood spots, one per flowcell, and a public venous-blood run that carries msp1, about 3 minutes. Fetch the reads and the Clair3 model first with `tests/drag1_public/fetch_test_data.py`; then `tests/drag1_public/check_results.py --outdir results_test` passes or fails the run against answers that do not come from the pipeline (a reads-only recount and the paper's Table 2). Runbook for a fresh machine: [docs/PUBLIC_TEST.md](docs/PUBLIC_TEST.md). |
 | `nextflow run . -profile test_private,docker` | the earlier run on `assets/test_data/` (2 flowcells × 3 **disjoint** barcodes). **That data is study data and is not distributed**, so this only works where it exists locally. |
+| `python3 tests/test_k13_phasing.py` · `Rscript tests/test_k13_phasing.R` | kelch13 read calls on synthetic reads (cis and trans, an indel in a codon, a read that stops short, two changes in one codon, BAM against SAM), and the run-level rules and haplotypes (run background, negative control, shared codon, none_phased) |
+| `tests/k13_phasing_public/run_mixture_check.py --workdir <dir>` | kelch13 phasing against the public de Cesare 2024 two-clone mixture series (PRJNA956048, about 0.7 GB, minimap2 and samtools or docker) |
 | `python3 tests/drag1_public/test_check_results.py` | the public test's checker passes a faithful result and fails each injected fault; no reads or containers |
 | `tests/test_run_discovery.sh` · `tests/test_run_guard.sh` | run discovery, and the same-flowcell-twice guard; synthetic data, no containers |
 | `tests/test_stub_run.sh` | `nextflow run . -stub-run` on a synthetic two-flowcell fixture (`tests/make_stub_fixture.sh`) plus the preflight failures that must abort a run. Needs only Nextflow and Java; checks wiring, not call accuracy. |

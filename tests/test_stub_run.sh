@@ -25,6 +25,7 @@ if nf --input "$FX/runs.csv" --outdir "$TMP/w/out" >log1 2>&1; then
   compgen -G "$TMP/w/out/03_variants/*/vcf/*.vcf.gz" >/dev/null && ok "published bgzipped VCFs" || no "no published vcf.gz"
   compgen -G "$TMP/w/out/03_variants/*/*_per_call.tsv" >/dev/null && ok "published per-call tables" || no "no per-call table"
   compgen -G "$TMP/w/out/03_variants/*/vcf_unzipped" >/dev/null && no "vcf_unzipped published" || ok "plain VCFs not published"
+  grep -q "DRUG_RESISTANCE:K13_PHASING" log1 && ok "stage 12c (kelch13 read phasing) ran" || no "stage 12c did not run"
   grep -q "DRUG_RESISTANCE:SUMMARY_TABLES" log1 && ok "stage 15 (summary plots) ran" || no "stage 15 did not run"
 else no "stub run failed"; tail -30 log1; fi
 
