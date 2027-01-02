@@ -34,8 +34,8 @@ Checks (each prints PASS or FAIL with the cells that differ):
   8. reads vs paper  the reads-only answer itself satisfies the paper's constraints
                  (a sanity check on the expected answer, independent of the run)
   9. csp         the csp C-terminal tables: one haplotype row per test sample, each read
-                 completely (coverage above threshold; incomplete only where the sample shows mixed
-                 codons, which a mixed infection leaves uncalled), each
+                 completely (coverage above threshold; incomplete only in a sample that also shows mixed
+                 codons, since a mixed infection leaves a codon with no majority base uncalled), each
                  haplotype equal to its amino-acid changes, and no amino-acid change outside
                  residues 288-362, the range Girgis et al. 2023 report for Ghana
 
@@ -276,9 +276,9 @@ def main():
         if h is None:
             problems.append("%s: no row in the csp haplotype table" % sid)
         elif h["status"] != "called" or h["haplotype"] in ("", "NA"):
-            # A codon with no base at half the reads or more is uncalled by design, which is
-            # what a mixed infection does; the table lists mixed codons only among the called
-            # ones, so an incomplete row is a fault only when the sample shows no mixing at all.
+            # A codon with no base at half the reads or more is uncalled by design, as in a mixed
+            # infection; the table lists mixed codons only among the called ones, so an incomplete
+            # row is a fault only when the sample shows no mixing at all.
             mixed = [c for c in (h.get("mixed_codons") or "").split("+") if c and c != "NA"]
             if not mixed:
                 problems.append("%s: csp haplotype not read completely (status %s, %s codons uncalled, none mixed), "
@@ -299,7 +299,7 @@ def main():
                 problems.append("%s csp haplotype %s differs from its changes %s" % (sid, h["haplotype"], want))
     n_ch = sum(len(v) for v in aa_changes.values())
     n_inc = sum(1 for sid in samples if sid in haps and haps[sid]["status"] != "called")
-    rep.result("csp", problems, "%d samples, %d read completely over the C-terminal window and %d incomplete only where mixed; "
+    rep.result("csp", problems, "%d samples, %d read completely over the C-terminal window and %d incomplete, each in a sample with mixed codons; "
                "%d amino-acid changes, all within residues %d-%d"
                % (len(samples), len(samples) - n_inc, n_inc, n_ch, CSP_PAPER_RANGE[0], CSP_PAPER_RANGE[1]))
 
