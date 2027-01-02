@@ -552,10 +552,6 @@
      ]
     },
     {
-     "type": "note",
-     "text": "At 50x the pipeline completes on the public test reads at this version: all five flow cells finish with exit 0, and each panel read-call table carries the depth column."
-    },
-    {
      "type": "table",
      "caption": "Command and params file keys for each depth run",
      "layout": "compact",
