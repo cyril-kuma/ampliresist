@@ -149,8 +149,9 @@ nr_csp_residue_frequencies <- function(codon_calls, haps) {
 
 # The csp C-terminal Clair3 records (sample_id, snp_id, genotype) as one row per
 # position, in snp_id order, and one column per sample, in order of first
-# appearance: the sample's genotype there, 0 where it has no record. With no record
-# (nothing passed the depth filter) it is the snp_id column alone, with no rows.
+# appearance: the sample's genotype there, 0 where it has no record and 0 where its
+# record's genotype is NA (a recurrent_het record, see nr_class_genotype). With no
+# record (nothing passed the depth filter) it is the snp_id column alone, with no rows.
 nr_csp_sample_calls <- function(records) {
   out <- data.frame(snp_id = sort(unique(as.character(records$snp_id)), method = "radix"),
                     stringsAsFactors = FALSE)
